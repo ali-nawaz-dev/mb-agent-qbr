@@ -1,0 +1,43 @@
+# Standard QBR outline and mapping to conceptual slide types.
+
+sections:
+  - name: Executive Summary
+    order: 1
+    slides:
+      - id: exec_summary
+        title: Executive Summary
+        layout_key: TITLE_AND_CONTENT
+        type: summary
+  - name: Performance Overview
+    order: 2
+    slides:
+      - id: perf_overview_kpis
+        title: Performance Overview – Baseline KPIs
+        layout_key: TITLE_AND_CONTENT
+        type: baseline_kpis
+  - name: Trends & Insights
+    order: 3
+    slides:
+      - id: trends_top_positive
+        title: Top Positive Trends
+        layout_key: TWO_CONTENT
+        type: positive_trends
+      - id: trends_top_negative
+        title: Top Negative Trends
+        layout_key: TWO_CONTENT
+        type: negative_trends
+  - name: Deep Dives
+    order: 4
+    slides:
+      - id: deep_dive_channel
+        title: Channel Deep Dive
+        layout_key: TITLE_AND_CONTENT
+        type: channel_deep_dive
+  - name: Appendix
+    order: 5
+    slides:
+      - id: appendix_data_quality
+        title: Data Quality Notes
+        layout_key: TITLE_AND_CONTENT
+        type: data_quality
+

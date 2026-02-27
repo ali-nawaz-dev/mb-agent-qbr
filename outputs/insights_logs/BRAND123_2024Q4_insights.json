@@ -1,0 +1,78 @@
+{
+  "brand_id": "BRAND123",
+  "quarter": "2024Q4",
+  "insights": [
+    {
+      "brand_id": "BRAND123",
+      "quarter": "2024Q4",
+      "metric_id": "revenue",
+      "metric_name": "Total Revenue",
+      "insight_type": "trend",
+      "summary_text": "Total Revenue increased by 15.4% in 2024-12 for BRAND123, reaching 150,000.00. This supports the overall performance narrative for the quarter.",
+      "supporting_values": {
+        "latest_period": "2024-12",
+        "latest_value": 150000.0,
+        "previous_period": "2024-11",
+        "previous_value": 130000.0,
+        "change_ratio": 0.15384615384615385,
+        "series": [
+          [
+            "2024-10",
+            100000.0
+          ],
+          [
+            "2024-11",
+            130000.0
+          ],
+          [
+            "2024-12",
+            150000.0
+          ]
+        ]
+      },
+      "data_quality_issues": [],
+      "slide_id": null,
+      "slide_title": null,
+      "section_name": null,
+      "visual_id": null,
+      "llm_prompt_id": null,
+      "llm_model_version": null
+    },
+    {
+      "brand_id": "BRAND123",
+      "quarter": "2024Q4",
+      "metric_id": "spend",
+      "metric_name": "Total Spend",
+      "insight_type": "trend",
+      "summary_text": "Total Spend increased by 11.1% in 2024-12 for BRAND123, reaching 50,000.00. This supports the overall performance narrative for the quarter.",
+      "supporting_values": {
+        "latest_period": "2024-12",
+        "latest_value": 50000.0,
+        "previous_period": "2024-11",
+        "previous_value": 45000.0,
+        "change_ratio": 0.1111111111111111,
+        "series": [
+          [
+            "2024-10",
+            40000.0
+          ],
+          [
+            "2024-11",
+            45000.0
+          ],
+          [
+            "2024-12",
+            50000.0
+          ]
+        ]
+      },
+      "data_quality_issues": [],
+      "slide_id": null,
+      "slide_title": null,
+      "section_name": null,
+      "visual_id": null,
+      "llm_prompt_id": null,
+      "llm_model_version": null
+    }
+  ]
+}

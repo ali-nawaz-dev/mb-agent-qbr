@@ -1,0 +1,48 @@
+# Canonical schema mapping for quarterly brand data.
+#
+# This is a simple starter schema for CSV inputs. Adjust to match your
+# real data warehouse exports.
+#
+# Canonical columns we want to produce:
+# - brand_id
+# - brand_name
+# - segment
+# - period_label      (e.g. "2024Q4" or "2024-10")
+# - period_start_date
+# - period_end_date
+# - metric_id
+# - metric_name
+# - value
+# - optional dimensions (e.g. channel, region)
+
+input_format: csv
+
+fields:
+  brand_id:
+    source: brand_id
+  brand_name:
+    source: brand_name
+  segment:
+    source: segment
+    optional: true
+  period_label:
+    source: period
+  period_start_date:
+    source: period_start
+  period_end_date:
+    source: period_end
+  metric_id:
+    source: metric_id
+  metric_name:
+    source: metric_name
+  value:
+    source: value
+
+dimensions:
+  channel:
+    source: channel
+    optional: true
+  region:
+    source: region
+    optional: true
+

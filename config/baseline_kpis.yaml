@@ -1,0 +1,36 @@
+# Baseline KPIs per brand segment.
+# These KPIs should appear in every QBR for a given segment when data is available.
+
+segments:
+  default:
+    - metric_id: revenue
+      name: Total Revenue
+      unit: USD
+      category: financial
+      is_baseline: true
+      priority: 100
+    - metric_id: spend
+      name: Total Spend
+      unit: USD
+      category: financial
+      is_baseline: true
+      priority: 90
+    - metric_id: roas
+      name: ROAS
+      unit: ratio
+      category: efficiency
+      is_baseline: true
+      priority: 80
+    - metric_id: impressions
+      name: Impressions
+      unit: count
+      category: reach
+      is_baseline: true
+      priority: 70
+    - metric_id: clicks
+      name: Clicks
+      unit: count
+      category: engagement
+      is_baseline: true
+      priority: 60
+

@@ -1,0 +1,8 @@
+brand_id,brand_name,segment,period,period_start,period_end,metric_id,metric_name,value,channel,region
+BRAND123,Brand 123,default,2024-10,2024-10-01,2024-10-31,revenue,Total Revenue,100000,Search,US
+BRAND123,Brand 123,default,2024-11,2024-11-01,2024-11-30,revenue,Total Revenue,130000,Search,US
+BRAND123,Brand 123,default,2024-12,2024-12-01,2024-12-31,revenue,Total Revenue,150000,Search,US
+BRAND123,Brand 123,default,2024-10,2024-10-01,2024-10-31,spend,Total Spend,40000,Search,US
+BRAND123,Brand 123,default,2024-11,2024-11-01,2024-11-30,spend,Total Spend,45000,Search,US
+BRAND123,Brand 123,default,2024-12,2024-12-01,2024-12-31,spend,Total Spend,50000,Search,US
+
