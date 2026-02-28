@@ -12,11 +12,18 @@ Run with: streamlit run dashboard/overview.py
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from datetime import datetime
 
 import streamlit as st
 import yaml
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+except ImportError:
+    pass
 
 # Project root: parent of dashboard/
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -115,6 +122,62 @@ def section_ingestion() -> None:
             st.caption("No insights logs found under outputs/insights_logs/")
     else:
         st.caption("No outputs/insights_logs/ directory yet.")
+    st.divider()
+
+
+def section_ai_layer() -> None:
+    """AI layer (Step 3) and API key status – how the user sees current config and keys."""
+    st.subheader("3a. AI layer (Step 3) & API keys")
+    ai_config_path = CONFIG_DIR / "ai_config.yaml"
+    ai_config = load_yaml(ai_config_path) if ai_config_path.exists() else {}
+    env_name = (ai_config.get("environment") or "dev").lower()
+    models_cfg = ai_config.get("reasoning_model") or {}
+    model_cfg = models_cfg.get(env_name) or models_cfg.get("dev") or {}
+    provider = (model_cfg.get("provider") or "openai").lower()
+    model_id = model_cfg.get("model_id") or "gpt-4o-mini"
+
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        st.metric("Environment", env_name)
+    with col2:
+        st.metric("Provider", provider)
+    with col3:
+        st.metric("Model", model_id)
+
+    openai_set = bool(os.environ.get("OPENAI_API_KEY", "").strip())
+    anthropic_set = bool(os.environ.get("ANTHROPIC_API_KEY", "").strip())
+    st.markdown("**API keys (from environment or .env):**")
+    key_col1, key_col2 = st.columns(2)
+    with key_col1:
+        st.caption(f"OPENAI_API_KEY: {'Set' if openai_set else 'Not set'}")
+    with key_col2:
+        st.caption(f"ANTHROPIC_API_KEY: {'Set' if anthropic_set else 'Not set'}")
+
+    if env_name == "dev" and not openai_set and not anthropic_set:
+        st.info("**Dev fallback active:** No API key set. The CLI will use template-based insights (no LLM call, no cost). Add keys to `.env` or set env vars for real AI.")
+    elif (provider == "openai" and openai_set) or (provider == "anthropic" and anthropic_set) or provider == "bedrock":
+        st.success("API key or Bedrock credentials available. The pipeline will call the reasoning model for metric selection and insights.")
+    else:
+        st.warning(f"Provider is **{provider}** but no matching key is set. Set the appropriate key in `.env` or environment, or use dev fallback (environment: dev).")
+
+    # Last run: dev fallback vs real model
+    insights_dir = OUTPUTS_DIR / "insights_logs"
+    if insights_dir.exists():
+        jsons = list(insights_dir.glob("*.json"))
+        if jsons:
+            latest = max(jsons, key=lambda p: p.stat().st_mtime)
+            data = load_json(latest)
+            insights = data.get("insights", [])
+            if insights:
+                first = insights[0]
+                model_ver = first.get("llm_model_version", "")
+                prompt_id = first.get("llm_prompt_id", "")
+                if model_ver == "none" or prompt_id == "dev_fallback":
+                    st.caption(f"**Last run** ({latest.name}): used **dev fallback** (template insights).")
+                else:
+                    st.caption(f"**Last run** ({latest.name}): used **{model_ver}** (reasoning model).")
+
+    st.caption("Keys are read from the environment. The CLI loads `.env` from the project root automatically. See README → «AI layer and API keys».")
     st.divider()
 
 
@@ -271,6 +334,7 @@ def main() -> None:
     section_deck_generation()
     section_template_governance()
     section_ingestion()
+    section_ai_layer()
     section_metric_selection()
     section_historical_trends()
     section_insights_log()

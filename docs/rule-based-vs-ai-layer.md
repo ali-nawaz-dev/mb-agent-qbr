@@ -80,7 +80,23 @@ So: **one narrow AI layer** for language (and optional prioritization). Everythi
 
 ---
 
-## 7. Reducing Cost When You Integrate AI
+## 7. Current implementation: API keys and dev fallback
+
+The codebase implements a **single AI layer** at Step 3 (metric selection and insight generation) via `qbr_agent/reasoning_adapter.py`, configured by `config/ai_config.yaml`.
+
+| Environment | API key | Behavior |
+|-------------|---------|----------|
+| **dev**, no `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` | Not required | **Dev fallback:** Template-based insights are generated from trend data (e.g. “Metric X increased by Y% in quarter Z”). No LLM call; pipeline completes with zero API cost. |
+| **dev**, with key set | Required for chosen provider | Reasoning model (OpenAI, Anthropic, or Bedrock) is called; real metric selection and narrative. |
+| **stage** / **production** | Required (or AWS IAM for Bedrock) | Same as dev-with-key; typically Bedrock in production. |
+
+**Environment variables:** `OPENAI_API_KEY` (OpenAI), `ANTHROPIC_API_KEY` (Anthropic). For Bedrock, AWS credentials (IAM role or `~/.aws/credentials`); no API key in env.
+
+So: **no API key is needed to run the pipeline in dev** — you get template-style insights. Set keys (or use Bedrock) when you want real AI-generated selection and “why it matters” text.
+
+---
+
+## 8. Reducing Cost When You Integrate AI
 
 If you add an AI layer, you can limit how much "every request" costs:
 
@@ -95,7 +111,7 @@ If you add an AI layer, you can limit how much "every request" costs:
 
 ---
 
-## 8. Recommendation Summary
+## 9. Recommendation Summary
 
 - **Architecture:** Keep a clear separation: deterministic pipeline + optional **single AI layer** for narrative (and optionally metric prioritization).
 - **Cost:** Rule-based = no per-request AI cost. AI = real money per request; control it with batching, fallback, caching, and tiers.

@@ -15,20 +15,22 @@ The **QBR Creator** automatically generates Quarterly Business Review (QBR) Powe
 ### Project structure (high level)
 
 - `qbr_agent/` – core Python package
+  - `pipeline.py` – **seven-step workflow** (see `docs/workflow-seven-steps.md`): ingest → DQ (light AI) → metric selection & insights (AI) → trend analysis (AI + eng) → narrative drafting (AI) → PPTX assembly → insights log.
   - `models.py` – data models for brands, metrics, insights, deck content, KPI snapshots, and trend views.
-  - `ingest.py` – ingestion + normalization + data quality checks.
-  - `history_service.py` – trend computation (QoQ/MoM, spikes/drops).
-  - `snapshot_store.py` – save/load KPI snapshots and prior-QBR references for historical context.
-  - `trend_views.py` – structured trend views and narrative callouts for the deck and insights log.
-  - `narrative_prompts.py` – narrative/insight generation (LLM-ready).
-  - `deck_assembler.py` – PowerPoint generation bound to the MB master template.
-  - `insights_log.py` – JSON/CSV export for insights and trend views.
-  - `main.py` – entrypoint/CLI for per‑brand QBR generation.
+  - `ingest.py` – Step 1: ingestion, normalization, data quality detection.
+  - `history_service.py` – Step 4 (engineering): trend computation (QoQ/MoM, spikes/drops).
+  - `snapshot_store.py` – save/load KPI snapshots for historical context.
+  - `trend_views.py` – structured trend views and callouts.
+  - `reasoning_adapter.py` – **Step 3 (AI core)**: metric selection & insight generation; implement and configure `config/ai_config.yaml` (Dev/Stage/Production, reasoning model).
+  - `deck_assembler.py` – Step 6: PowerPoint generation from master template.
+  - `insights_log.py` – Step 7: JSON/CSV insights log.
+  - `main.py` – CLI; runs `run_pipeline(config)`.
 - `dashboard/` – overview dashboard (Streamlit) for template, ingestion, metrics, trends, deck, insights log, and execution.
 - `config/` – YAML/JSON configuration
   - `field_mapping.yaml` – mapping raw data fields to canonical schema.
   - `baseline_kpis.yaml` – baseline KPIs per brand segment.
   - `qbr_outline.yaml` – standard QBR outline and slide types.
+  - `ai_config.yaml` – **AI layer**: environment (dev/stage/production), reasoning model per env (for AWS and free-alternative in dev).
   - `insights_log_schema.json` – schema for the structured insights log.
 - `assets/`
   - `qbr_master_template.potx` – MB‑approved PowerPoint master (provide this file).
@@ -37,13 +39,23 @@ The **QBR Creator** automatically generates Quarterly Business Review (QBR) Powe
   - `insights_logs/` – JSON/CSV insights logs (JSON includes `trend_views` when using snapshot store).
   - `snapshots/` – KPI snapshots per brand/quarter (when `--snapshot-dir` is set) for prior-QBR and QoQ trend context.
 
+**Workflow:** INPUT (data, master, outline, brand metadata) → **Steps 1–7** → OUTPUT (deck + insights log). See **`docs/workflow-seven-steps.md`** for task types (no AI / light AI / AI) and technical notes. **Step 3** uses the reasoning adapter (OpenAI, Anthropic, or AWS Bedrock per `config/ai_config.yaml`). In **dev** with no API key set, a template fallback runs so the pipeline completes without an LLM; for real AI set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`, or use Bedrock (IAM).
+
 ### Prerequisites
 
 - Python 3.10+ recommended.
-- Install dependencies:
+- **Install dependencies** (use a virtual environment so system Python is not modified):
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+```
+
+- Run the CLI with the venv Python so all dependencies are available:
+
+```bash
+.venv/bin/python -m qbr_agent.main ...   # or, after activating: python -m qbr_agent.main ...
 ```
 
 - Place the MB‑approved PowerPoint master file at:
@@ -53,6 +65,38 @@ assets/qbr_master_template.potx
 ```
 
 This file defines the allowed layouts, fonts, colors, and chart styles.
+
+### AI layer and API keys
+
+The only AI in the pipeline is **Step 3** (metric selection and insight generation), configured in `config/ai_config.yaml`.
+
+| Situation | API key required? | Behavior |
+|-----------|--------------------|----------|
+| **Dev, no key** | No | Pipeline runs using a **template fallback**: simple insights are built from trend data (e.g. “Revenue increased by 12% in 2024Q4 for Brand X”). No LLM is called; no cost. |
+| **Dev, with key** | Yes | Uses the configured provider (OpenAI, Anthropic, or Bedrock) for real metric selection and “why it matters” narrative. |
+| **Stage / Production** | Yes (or AWS IAM) | Same as above; typically Bedrock (IAM) or your chosen provider. |
+
+**Environment variables (when using real AI):**
+
+- **OpenAI:** `OPENAI_API_KEY`
+- **Anthropic:** `ANTHROPIC_API_KEY`
+- **AWS Bedrock:** Uses AWS credentials (e.g. `~/.aws/credentials` or IAM role); no API key in env. Optionally set `AWS_REGION` or set `aws_region` in `ai_config.yaml`.
+
+**Where to provide API keys:** Keys are read from the **environment** only (not from `ai_config.yaml` or any config file). Set them in the same shell you use to run the CLI:
+
+```bash
+# One-time in your terminal (replace with your real key)
+export OPENAI_API_KEY="sk-..."
+# or for Anthropic
+export ANTHROPIC_API_KEY="sk-ant-..."
+
+# Then run the pipeline
+.venv/bin/python -m qbr_agent.main --brand-id BRAND123 ...
+```
+
+Alternatively, put your keys in a **`.env`** file in the project root (see the included `.env` template). The CLI loads `.env` automatically when you run `python -m qbr_agent.main`, so you don’t need to `export` in the shell. **Do not commit API keys**; `.env` is in `.gitignore`.
+
+**Summary:** You can run the full pipeline without any API key in **dev** (template fallback). For real AI output, set the appropriate key or use Bedrock with AWS credentials.
 
 ### Data inputs
 
@@ -69,10 +113,10 @@ The ingestion layer will normalize this into a canonical fact table keyed by `(b
 
 ### Quickstart (CLI example)
 
-After installing dependencies and providing the template:
+After creating/activating the venv and installing dependencies (see Prerequisites), and providing the template:
 
 ```bash
-python3 -m qbr_agent.main \
+.venv/bin/python -m qbr_agent.main \
   --brand-id BRAND123 \
   --quarter 2024Q4 \
   --input sample_data/BRAND123_2024Q4.csv \

@@ -220,6 +220,8 @@ flowchart LR
   SaveSnapshot --> SnapshotOut
 ```
 
+**AI step:** The “generate_insights” / narrative stage (Stage 4 in the diagram) is the only step that calls an LLM (reasoning adapter). In **dev** with no `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`, a template fallback runs so the pipeline completes without an API call. See `config/ai_config.yaml` and the README section “AI layer and API keys”.
+
 ---
 
 ## 6. Pipeline (vertical – stage detail)
