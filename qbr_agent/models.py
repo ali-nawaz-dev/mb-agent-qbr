@@ -129,6 +129,7 @@ class GenerationConfig(BaseModel):
     output_dir: str
     master_template_path: str
     history_horizon_quarters: int = 4
+    snapshot_dir: Optional[str] = None  # e.g. output_dir/snapshots; if set, load/save KPI snapshots
 
 
 @dataclass
@@ -139,4 +140,62 @@ class TrendComputationResult:
     mom_changes: Sequence[Tuple[str, float]]
     spikes: Sequence[Tuple[str, float]]
     drops: Sequence[Tuple[str, float]]
+
+
+# ---- KPI snapshots & prior QBR (for historical context) ----
+
+
+class KPISnapshotRecord(BaseModel):
+    """Single metric value in a stored snapshot (e.g. one row in snapshot JSON/DB)."""
+    brand_id: str
+    quarter: str
+    metric_id: str
+    period_label: str
+    value: float
+    dimensions: Dict[str, Any] = {}
+
+
+class KPISnapshot(BaseModel):
+    """Full snapshot for a brand/quarter: all KPIs used when generating that quarter's QBR."""
+    brand_id: str
+    quarter: str
+    recorded_at: str  # ISO timestamp when snapshot was written
+    records: List[KPISnapshotRecord]
+    source_run_id: Optional[str] = None  # job_id or run identifier
+
+
+class PriorQBRRef(BaseModel):
+    """Reference to a prior QBR for continuity (definitions, narrative alignment)."""
+    brand_id: str
+    quarter: str
+    deck_url: Optional[str] = None
+    insights_json_url: Optional[str] = None
+    insights_csv_url: Optional[str] = None
+    snapshot_id: Optional[str] = None  # link to KPISnapshot if stored separately
+
+
+# ---- Structured trend views (for deck + dashboard) ----
+
+
+class TrendCallout(BaseModel):
+    """Single narrative callout for a trend (e.g. 'New high', 'First decline in 5 quarters')."""
+    metric_id: str
+    period_label: str
+    callout_type: str  # e.g. spike, drop, new_high, new_low, plateau, definition_change
+    short_text: str
+    supporting_value: Optional[float] = None
+    change_pct: Optional[float] = None
+
+
+class TrendView(BaseModel):
+    """Structured trend view for one metric: series + QoQ/MoM + callouts."""
+    metric_id: str
+    metric_name: str
+    quarter: str
+    series: List[Dict[str, Any]]  # [{"period": str, "value": float}] for JSON
+    qoq_change: Optional[float] = None
+    qoq_prior_quarter: Optional[str] = None
+    mom_changes: List[Dict[str, Any]] = []  # [{"period": str, "change_pct": float}]
+    callouts: List[TrendCallout] = []
+    definition_changed: bool = False
 
