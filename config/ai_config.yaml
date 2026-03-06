@@ -1,0 +1,34 @@
+# AI layer configuration for QBR Creator
+# - Reasoning model selection (Step 3: metric selection & insight generation)
+# - Environment switch: Dev (free/cheap) / Stage / Production (AWS)
+#
+# API keys: In dev, if neither OPENAI_API_KEY nor ANTHROPIC_API_KEY is set,
+# the pipeline uses a template fallback (no LLM call, no cost). For real AI,
+# set the key for your provider or use Bedrock (IAM).
+
+# Environment: dev | stage | production
+# - dev: use free or low-cost model for local iteration; no key = template fallback
+# - stage: staging model/endpoint for pre-production
+# - production: production reasoning model (e.g. AWS Bedrock)
+environment: dev
+
+# Reasoning model (used in Steps 2 light AI, 3 core, 4 trend interpretation, 5 narrative)
+# Provider and model id; interpretation depends on environment.
+reasoning_model:
+  # dev: e.g. local or free-tier
+  dev:
+    provider: openai  # or "bedrock" | "anthropic" | "local"
+    model_id: gpt-4o-mini
+    endpoint_override: null  # optional; e.g. local proxy
+  stage:
+    provider: bedrock
+    model_id: anthropic.claude-3-sonnet-v2
+    endpoint_override: null
+  production:
+    provider: bedrock
+    model_id: anthropic.claude-3-5-sonnet-v2
+    endpoint_override: null
+
+# AWS (used when provider is bedrock or when environment is production)
+# In production, use IAM roles or Secrets Manager; do not commit keys.
+# aws_region: us-east-1

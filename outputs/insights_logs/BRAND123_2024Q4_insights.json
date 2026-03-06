@@ -8,26 +8,26 @@
       "metric_id": "revenue",
       "metric_name": "Total Revenue",
       "insight_type": "trend",
-      "summary_text": "Total Revenue increased by 15.4% in 2024-12 for BRAND123, reaching 150,000.00. This supports the overall performance narrative for the quarter.",
+      "summary_text": "Total Revenue increased by 15.4% in 2024Q4 for BRAND123.",
       "supporting_values": {
-        "latest_period": "2024-12",
-        "latest_value": 150000.0,
-        "previous_period": "2024-11",
-        "previous_value": 130000.0,
-        "change_ratio": 0.15384615384615385,
         "series": [
-          [
-            "2024-10",
-            100000.0
-          ],
-          [
-            "2024-11",
-            130000.0
-          ],
-          [
-            "2024-12",
-            150000.0
-          ]
+          {
+            "period": "2024-10",
+            "value": 100000.0
+          },
+          {
+            "period": "2024-11",
+            "value": 130000.0
+          },
+          {
+            "period": "2024-12",
+            "value": 150000.0
+          }
+        ],
+        "qoq_change": 0.15384615384615385,
+        "callouts": [
+          "Notable increase (+30.0%)",
+          "New high for the period"
         ]
       },
       "data_quality_issues": [],
@@ -35,8 +35,8 @@
       "slide_title": null,
       "section_name": null,
       "visual_id": null,
-      "llm_prompt_id": null,
-      "llm_model_version": null
+      "llm_prompt_id": "dev_fallback",
+      "llm_model_version": "none"
     },
     {
       "brand_id": "BRAND123",
@@ -44,26 +44,25 @@
       "metric_id": "spend",
       "metric_name": "Total Spend",
       "insight_type": "trend",
-      "summary_text": "Total Spend increased by 11.1% in 2024-12 for BRAND123, reaching 50,000.00. This supports the overall performance narrative for the quarter.",
+      "summary_text": "Total Spend increased by 11.1% in 2024Q4 for BRAND123.",
       "supporting_values": {
-        "latest_period": "2024-12",
-        "latest_value": 50000.0,
-        "previous_period": "2024-11",
-        "previous_value": 45000.0,
-        "change_ratio": 0.1111111111111111,
         "series": [
-          [
-            "2024-10",
-            40000.0
-          ],
-          [
-            "2024-11",
-            45000.0
-          ],
-          [
-            "2024-12",
-            50000.0
-          ]
+          {
+            "period": "2024-10",
+            "value": 40000.0
+          },
+          {
+            "period": "2024-11",
+            "value": 45000.0
+          },
+          {
+            "period": "2024-12",
+            "value": 50000.0
+          }
+        ],
+        "qoq_change": 0.1111111111111111,
+        "callouts": [
+          "New high for the period"
         ]
       },
       "data_quality_issues": [],
@@ -71,8 +70,102 @@
       "slide_title": null,
       "section_name": null,
       "visual_id": null,
-      "llm_prompt_id": null,
-      "llm_model_version": null
+      "llm_prompt_id": "dev_fallback",
+      "llm_model_version": "none"
+    }
+  ],
+  "trend_views": [
+    {
+      "metric_id": "revenue",
+      "metric_name": "Total Revenue",
+      "quarter": "2024Q4",
+      "series": [
+        {
+          "period": "2024-10",
+          "value": 100000.0
+        },
+        {
+          "period": "2024-11",
+          "value": 130000.0
+        },
+        {
+          "period": "2024-12",
+          "value": 150000.0
+        }
+      ],
+      "qoq_change": 0.15384615384615385,
+      "qoq_prior_quarter": null,
+      "mom_changes": [
+        {
+          "period": "2024-11",
+          "change_pct": 0.3
+        },
+        {
+          "period": "2024-12",
+          "change_pct": 0.15384615384615385
+        }
+      ],
+      "callouts": [
+        {
+          "metric_id": "revenue",
+          "period_label": "2024-11",
+          "callout_type": "spike",
+          "short_text": "Notable increase (+30.0%)",
+          "supporting_value": null,
+          "change_pct": 0.3
+        },
+        {
+          "metric_id": "revenue",
+          "period_label": "2024-12",
+          "callout_type": "new_high",
+          "short_text": "New high for the period",
+          "supporting_value": 150000.0,
+          "change_pct": null
+        }
+      ],
+      "definition_changed": false
+    },
+    {
+      "metric_id": "spend",
+      "metric_name": "Total Spend",
+      "quarter": "2024Q4",
+      "series": [
+        {
+          "period": "2024-10",
+          "value": 40000.0
+        },
+        {
+          "period": "2024-11",
+          "value": 45000.0
+        },
+        {
+          "period": "2024-12",
+          "value": 50000.0
+        }
+      ],
+      "qoq_change": 0.1111111111111111,
+      "qoq_prior_quarter": null,
+      "mom_changes": [
+        {
+          "period": "2024-11",
+          "change_pct": 0.125
+        },
+        {
+          "period": "2024-12",
+          "change_pct": 0.1111111111111111
+        }
+      ],
+      "callouts": [
+        {
+          "metric_id": "spend",
+          "period_label": "2024-12",
+          "callout_type": "new_high",
+          "short_text": "New high for the period",
+          "supporting_value": 50000.0,
+          "change_pct": null
+        }
+      ],
+      "definition_changed": false
     }
   ]
 }

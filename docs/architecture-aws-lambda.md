@@ -96,8 +96,11 @@ flowchart LR
    - Call `qbr_agent.ingest.ingest_quarterly_file()` to normalize into `KPIRecord` objects and collect `DataQualityIssue`s.
 
 3. **Historical & trend analysis**
-   - Load historical KPI records for the brand (either from the warehouse or a dedicated history table).
-   - Use `qbr_agent.history_service.compute_trends()` to compute QoQ/MoM changes, spikes, and drops.
+   - **Prior QBRs / KPI snapshots**: Load historical KPI records for the brand from:
+     - **Snapshot store** (preferred): S3 prefix `qbr-snapshots/{brand_id}/{quarter}.json` written after each run via `qbr_agent.snapshot_store.save_snapshot()`. Use `load_historical_snapshots()` to merge the last N quarters with current data for true QoQ.
+     - Or the data warehouse (dedicated `brand_kpi_facts` or history table).
+   - Merge current-quarter KPIs with historical snapshot records, then call `qbr_agent.history_service.compute_trends()` on the combined list to get QoQ/MoM, spikes, and drops.
+   - Build **trend views** with `qbr_agent.trend_views.build_trend_views()` (QoQ, MoM, callouts such as "New high", "First decline", definition-change flags). Include `trend_views` in the insights JSON for auditability and the dashboard.
 
 4. **Insight & narrative generation**
    - Use `qbr_agent.narrative_prompts.generate_insights_for_trends()` to create human‑readable summaries for each significant change.
@@ -108,12 +111,13 @@ flowchart LR
 
 5. **Deck assembly**
    - Fetch the MB‑approved master template from S3 (e.g. `s3://qbr-templates/qbr_master_template.potx`) into `/tmp`.
-   - Build a `DeckModel` that follows the outline in `config/qbr_outline.yaml`.
+   - Build a `DeckModel` that follows the outline in `config/qbr_outline.yaml` (using trend views and insights for charts/tables/narrative).
    - Call `qbr_agent.deck_assembler.assemble_pptx()` to generate the PowerPoint file using `python-pptx`.
    - Upload the resulting `.pptx` to S3 at:
      - `s3://qbr-decks/{brand_id}/{quarter}/{brand_id}_{quarter}_QBR.pptx`.
 
-6. **Job completion**
+6. **Snapshot & job completion**
+   - **Save KPI snapshot**: Call `qbr_agent.snapshot_store.save_snapshot()` and upload to S3 at `qbr-snapshots/{brand_id}/{quarter}.json` so the next run can load prior quarters for QoQ.
    - Update the `qbr_jobs` row:
      - `status = SUCCEEDED` (or `FAILED` on error).
      - `deck_url`, `insights_json_url`, `insights_csv_url`.
@@ -157,8 +161,9 @@ Recommended S3 layout:
 
 - `qbr-templates/qbr_master_template.potx`
 - `qbr-decks/{brand_id}/{quarter}/{brand_id}_{quarter}_QBR.pptx`
-- `qbr-insights/{brand_id}/{quarter}/{brand_id}_{quarter}_insights.json`
+- `qbr-insights/{brand_id}/{quarter}/{brand_id}_{quarter}_insights.json` (includes `trend_views` for auditability)
 - `qbr-insights/{brand_id}/{quarter}/{brand_id}_{quarter}_insights.csv`
+- `qbr-snapshots/{brand_id}/{quarter}.json` – KPI snapshot for this brand/quarter (used as historical context for next run’s QoQ/trend views).
 - Optional:
   - `qbr-logs/llm/{job_id}.json` – LLM prompts/responses for audit.
 
@@ -242,7 +247,16 @@ If you prefer DynamoDB, use composite keys like `PK = JOB#<job_id>`, `SK = INSIG
   - SQS queue depth consistently above threshold.
   - No completed jobs in a given time window during a scheduled run.
 
-### 6. Deployment notes
+### 6. Overview dashboard
+
+An **overview dashboard** gives visibility into each requirement area: template governance, ingestion/normalization, metric selection, historical snapshots and trend views, deck generation, insights log, and execution. See **`docs/dashboard-requirements.md`** for the full spec.
+
+- **Local / dev**: Run the Streamlit dashboard from the repo root:
+  - `streamlit run dashboard/overview.py`
+  - It reads from local `config/`, `outputs/`, and `assets/` to show template status, baseline KPIs, last run’s insights and trend views, snapshot availability, and output counts.
+- **Production**: Back the same views with APIs that read from S3, RDS/DynamoDB (`qbr_jobs`, `insights_index`), and config store; optionally embed the Streamlit app behind an internal gateway or reimplement the panels in your BI tool.
+
+### 7. Deployment notes
 
 - Package the `qbr_agent` Python package with your Lambda deployment artifact (or a Lambda layer).
 - Use infrastructure-as-code (CloudFormation, SAM, CDK, or Terraform) to:

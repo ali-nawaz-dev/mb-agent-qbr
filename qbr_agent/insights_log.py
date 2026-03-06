@@ -3,7 +3,7 @@ from __future__ import annotations
 import csv
 import json
 from pathlib import Path
-from typing import Iterable, List
+from typing import Any, Iterable, List, Optional
 
 from .models import Insight
 
@@ -13,12 +13,15 @@ def write_insights_json(
     quarter: str,
     insights: Iterable[Insight],
     output_path: Path,
+    trend_views: Optional[List[Any]] = None,
 ) -> None:
-    payload = {
+    payload: dict = {
         "brand_id": brand_id,
         "quarter": quarter,
         "insights": [i.model_dump() for i in insights],
     }
+    if trend_views is not None:
+        payload["trend_views"] = trend_views
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2)
