@@ -145,6 +145,24 @@ streamlit run dashboard/overview.py
 
 It reads from local `config/`, `outputs/`, and `assets/` to show template status, baseline KPIs, last run’s insights and trend views, snapshot availability, and output counts.
 
+### MCP / GPT Store integration (agent as a tool server)
+
+The project includes an **MCP server wrapper** so GPT Store apps and other MCP-compatible clients can call the QBR pipeline as a tool.
+
+- MCP server module: `qbr_agent/mcp_server.py` (uses `mcp.server.fastmcp.FastMCP`).
+- Tool exposed: `run_qbr(brand_id, quarter, input_path, output_dir='outputs', snapshot_dir='outputs/snapshots', ...)` – runs the seven-step workflow and returns paths plus a small insights preview.
+- API keys: same as the CLI – loaded from environment / `.env` (see **AI layer and API keys** above).
+
+Run the MCP server over stdio (for local development or as a process behind a connector):
+
+```bash
+.venv/bin/python -m qbr_agent.mcp_server
+```
+
+From there, configure your GPT Store app / connector with an MCP manifest that points to this process as a stdio MCP server and wires the `run_qbr` tool into your agent.
+
+See **`docs/ai-and-mcp-integration.md`** for a full overview of the AI layer, API keys, `.env`, the MCP server, and an example MCP manifest snippet.
+
 ### Next steps
 
 - Use `--snapshot-dir` and `--history-horizon` so each run saves a KPI snapshot and loads prior quarters for true QoQ and trend callouts.
