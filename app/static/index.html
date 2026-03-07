@@ -242,6 +242,36 @@
       font-size: 0.9em;
     }
     .msg .content a.download-link:hover { background: #333; }
+    .send-to-client {
+      margin-top: 14px;
+      padding: 12px 14px;
+      background: #f5f5f5;
+      border-radius: 10px;
+      border: 1px solid #e5e5e5;
+    }
+    .send-to-client .prompt { font-size: 14px; font-weight: 500; color: #333; margin-bottom: 10px; }
+    .send-to-client .btns { display: flex; gap: 8px; }
+    .send-to-client .btns button {
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      font-family: inherit;
+    }
+    .send-to-client .btns button.yes { background: #0d0d0d; color: #fff; }
+    .send-to-client .btns button.yes:hover { background: #333; }
+    .send-to-client .btns button.no { background: #e5e5e5; color: #333; }
+    .send-to-client .btns button.no:hover { background: #d0d0d0; }
+    .send-to-client .btns button.approve { background: #0a6b0a; color: #fff; }
+    .send-to-client .btns button.approve:hover { background: #0d7d0d; }
+    .send-to-client .btns button.deny { background: #e5e5e5; color: #333; }
+    .send-to-client .btns button.deny:hover { background: #d0d0d0; }
+    .send-to-client .btns button.send-report { background: #0d0d0d; color: #fff; }
+    .send-to-client .btns button.send-report:hover:not(:disabled) { background: #333; }
+    .send-to-client .btns button.send-report:disabled { opacity: 0.5; cursor: not-allowed; }
+    .send-to-client .sent-msg { font-size: 14px; color: #0a6b0a; font-weight: 500; }
 
     /* Agent thinking / tool steps (Claude/MCP-style) */
     .agent-steps {
@@ -521,14 +551,6 @@
     scrollChatToBottom();
   }
 
-  function setContent(el, content) {
-    if (!el) return;
-    var escaped = (content || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    el.innerHTML = escaped
-      .replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
-      .replace(/(\/download\/deck\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+)/g, '<a href="$1" class="download-link">Download QBR deck</a>');
-  }
-
   function buildStepsHtml(steps) {
     if (!steps || steps.length === 0) return '';
     var html = '<div class="agent-steps">';
@@ -558,6 +580,150 @@
       .replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
       .replace(/(\/download\/deck\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+)/g, '<a href="$1" class="download-link">Download QBR deck</a>');
     el.innerHTML = (stepsHtml ? stepsHtml + '<div class="agent-answer">' : '') + answerLinked + (stepsHtml ? '</div>' : '');
+    maybeAppendSendToClient(el, answer, steps);
+  }
+
+  function setContent(el, content) {
+    if (!el) return;
+    var escaped = (content || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    el.innerHTML = escaped
+      .replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
+      .replace(/(\/download\/deck\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+)/g, '<a href="$1" class="download-link">Download QBR deck</a>');
+    maybeAppendSendToClient(el, content);
+  }
+
+  function extractReportId(answer, steps) {
+    var text = (answer || '') + '';
+    var m = text.match(/report_id["\s:]+([a-zA-Z0-9-]+)/i) ||
+             text.match(/"report_id"\s*:\s*"([^"]+)"/) ||
+             text.match(/Report ID:\s*([a-zA-Z0-9-]+)/i);
+    if (m) return m[1];
+    if (steps && steps.length > 0) {
+      for (var i = steps.length - 1; i >= 0; i--) {
+        var preview = (steps[i].result_preview || steps[i].result || '') + '';
+        if (preview) {
+          var pm = preview.match(/report_id["\s:]+([a-zA-Z0-9-]+)/i) ||
+                   preview.match(/"report_id"\s*:\s*"([^"]+)"/);
+          if (pm) return pm[1];
+        }
+      }
+    }
+    return null;
+  }
+
+  function extractDownloadDeckIds(text) {
+    if (!text || text.indexOf('/download/deck/') === -1) return null;
+    var m = text.match(/\/download\/deck\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)/);
+    return m ? { brand_id: m[1], quarter: m[2] } : null;
+  }
+
+  function maybeAppendSendToClient(contentEl, answer, steps) {
+    var reportId = extractReportId(answer, steps);
+    var ids = extractDownloadDeckIds(answer);
+
+    if (reportId) {
+      var wrap = document.createElement('div');
+      wrap.className = 'send-to-client';
+      wrap.innerHTML = '<div class="prompt">Review this report</div>' +
+        '<div class="btns">' +
+        '<button type="button" class="approve">Approve</button>' +
+        '<button type="button" class="deny">Deny</button>' +
+        '<button type="button" class="send-report" disabled>Send to client</button>' +
+        '</div>';
+      var approveBtn = wrap.querySelector('button.approve');
+      var denyBtn = wrap.querySelector('button.deny');
+      var sendBtnReport = wrap.querySelector('button.send-report');
+      approveBtn.addEventListener('click', function() {
+        approveBtn.disabled = true;
+        denyBtn.disabled = true;
+        fetch('/reports/' + encodeURIComponent(reportId) + '/approve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        })
+          .then(function(res) { return res.json().catch(function() { return {}; }); })
+          .then(function() {
+            sendBtnReport.disabled = false;
+          })
+          .catch(function() {
+            approveBtn.disabled = false;
+            denyBtn.disabled = false;
+          });
+      });
+      denyBtn.addEventListener('click', function() {
+        approveBtn.disabled = true;
+        denyBtn.disabled = true;
+        sendBtnReport.disabled = true;
+        fetch('/reports/' + encodeURIComponent(reportId) + '/deny', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        })
+          .then(function() {
+            wrap.innerHTML = '<div class="sent-msg" style="color:#666;">Report denied.</div>';
+          })
+          .catch(function() {
+            approveBtn.disabled = false;
+            denyBtn.disabled = false;
+            sendBtnReport.disabled = true;
+          });
+      });
+      sendBtnReport.addEventListener('click', function() {
+        sendBtnReport.disabled = true;
+        approveBtn.disabled = true;
+        denyBtn.disabled = true;
+        fetch('/reports/' + encodeURIComponent(reportId) + '/approve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        })
+          .then(function() {
+            return fetch('/reports/' + encodeURIComponent(reportId) + '/send', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: '{}'
+            });
+          })
+          .then(function(res) { return res.json().catch(function() { return {}; }); })
+          .then(function() {
+            wrap.innerHTML = '<div class="sent-msg">Sent. Log recorded.</div>';
+          })
+          .catch(function() {
+            wrap.innerHTML = '<div class="sent-msg" style="color:#c00;">Failed to send. Try again.</div>';
+            sendBtnReport.disabled = false;
+          });
+      });
+      contentEl.appendChild(wrap);
+      scrollChatToBottom();
+      return;
+    }
+
+    if (!ids) return;
+    var wrap = document.createElement('div');
+    wrap.className = 'send-to-client';
+    wrap.innerHTML = '<div class="prompt">Do you want to send this report to the client?</div>' +
+      '<div class="btns"><button type="button" class="yes">Yes, send to client</button><button type="button" class="no">No</button></div>';
+    var yesBtn = wrap.querySelector('button.yes');
+    var noBtn = wrap.querySelector('button.no');
+    yesBtn.addEventListener('click', function() {
+      yesBtn.disabled = true;
+      noBtn.disabled = true;
+      fetch('/reports/' + encodeURIComponent(ids.brand_id) + '/' + encodeURIComponent(ids.quarter) + '/send', { method: 'POST' })
+        .then(function(res) { return res.json().catch(function() { return {}; }); })
+        .then(function(data) {
+          wrap.innerHTML = '<div class="sent-msg">Report sent to client. Log recorded.</div>';
+        })
+        .catch(function() {
+          wrap.innerHTML = '<div class="sent-msg" style="color:#c00;">Failed to send. Try again.</div>';
+          yesBtn.disabled = false;
+          noBtn.disabled = false;
+        });
+    });
+    noBtn.addEventListener('click', function() {
+      wrap.innerHTML = '<div class="sent-msg" style="color:#666;">Not sent.</div>';
+    });
+    contentEl.appendChild(wrap);
+    scrollChatToBottom();
   }
 
   function send() {

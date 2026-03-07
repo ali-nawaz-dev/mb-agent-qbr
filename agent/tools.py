@@ -59,11 +59,11 @@ def generate_qbr_report(
     from qbr_agent.models import GenerationConfig
     from qbr_agent.pipeline import run_pipeline
     from app.settings import OUTPUTS_DIR, UPLOAD_DIR
+    from app.template_resolver import resolve_master_template_path
     from store.structured import get_extracted, list_documents
 
     output_dir = output_dir or str(OUTPUTS_DIR)
-    base = Path(PROJECT_ROOT)
-    master = base / "assets" / "qbr_master_template.potx"
+    master = resolve_master_template_path()
     snapshot_dir = str(Path(output_dir) / "snapshots")
 
     # Resolve input: explicit path, or latest upload for this brand/quarter, or build from store
@@ -113,8 +113,25 @@ def generate_qbr_report(
     if pptx_dir.exists():
         decks = list(pptx_dir.glob(f"{brand_id}_{quarter}_*.pptx"))
         if decks:
-            deck_path = str(decks[0])
-    return {"brand_id": brand_id, "quarter": quarter, "deck_path": deck_path, "output_dir": output_dir, "status": "success"}
+            deck_path = str(max(decks, key=lambda p: p.stat().st_mtime))
+    # Register report for review/send workflow
+    try:
+        from store.report_state import set_report
+        set_report(brand_id, quarter, status="pending_review", deck_path=deck_path)
+    except Exception:
+        pass
+    report_id = None
+    if deck_path:
+        try:
+            from store import report_review
+            if report_review:
+                report_id, _ = report_review.register_report(brand_id, quarter, deck_path)
+        except Exception:
+            pass
+    out = {"brand_id": brand_id, "quarter": quarter, "deck_path": deck_path, "output_dir": output_dir, "status": "success"}
+    if report_id is not None:
+        out["report_id"] = report_id
+    return out
 
 
 def list_s3_folder(bucket: str, prefix: str = "") -> Dict[str, Any]:
@@ -174,3 +191,9 @@ def load_s3_folder(bucket: str, prefix: str = "") -> Dict[str, Any]:
             loaded.append({"key": key, "doc_id": doc_id, "brand_id": extracted.brand_id, "quarter": extracted.quarter, "filename": name})
 
     return {"bucket": bucket, "prefix": prefix, "loaded": loaded, "count": len(loaded)}
+
+
+def get_template_info() -> Dict[str, Any]:
+    """Return where the master slide template comes from (local or S3). Use when user asks if we have a master slide for creating reports."""
+    from app.template_resolver import get_template_info as _info
+    return _info()

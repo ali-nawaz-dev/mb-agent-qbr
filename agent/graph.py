@@ -34,6 +34,7 @@ def _bind_tools(llm):
         analyze_metrics,
         generate_chart,
         generate_qbr_report,
+        get_template_info,
         list_s3_folder,
         load_s3_folder,
     )
@@ -71,7 +72,16 @@ def _bind_tools(llm):
         if out.get("error"):
             return f"Error: {out['error']}"
         download_path = f"/download/deck/{brand_id}/{quarter}"
-        return f"Report generated. Download: {download_path}"
+        msg = f"Report generated. Download: {download_path}"
+        if out.get("report_id"):
+            msg += f". Report ID: {out['report_id']}"
+        return msg
+
+    @tool
+    def get_master_slide_info() -> str:
+        """Say where the master slide template comes from (local file or S3). Use when user asks: do you have a master slide for creating reports?"""
+        import json
+        return json.dumps(get_template_info(), indent=2)
 
     @tool
     def list_s3(bucket: str, prefix: str = "") -> str:
@@ -87,7 +97,7 @@ def _bind_tools(llm):
         s = json.dumps(load_s3_folder(bucket, prefix), indent=2)
         return s[:800] + ("..." if len(s) > 800 else "")
 
-    tools = [search_docs, get_metrics, chart_summary, run_qbr_report, list_s3, load_s3]
+    tools = [search_docs, get_metrics, chart_summary, run_qbr_report, get_master_slide_info, list_s3, load_s3]
     return llm.bind_tools(tools), tools
 
 
