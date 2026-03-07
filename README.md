@@ -1,6 +1,6 @@
 # QBR Creator
 
-**QBR Creator** generates Quarterly Business Review (QBR) PowerPoint decks from quarterly data. You use it via a **chat-style AI agent** (upload data, ask in natural language, get reports) or via **CLI** and **MCP**. The agent runs a fixed **seven-step pipeline** (ingest → quality → insights → trends → narrative → deck → insights log) under the hood.
+**QBR Creator** generates Quarterly Business Review (QBR) PowerPoint decks from quarterly data. You use it via the **chat-style AI agent** (upload data, ask in natural language, get reports) or via the **CLI**. The agent runs a fixed **seven-step pipeline** (ingest → quality → insights → trends → narrative → deck → insights log) under the hood.
 
 ---
 
@@ -91,6 +91,7 @@ The agent uses **LangGraph** and tools: `search_docs`, `get_metrics`, `chart_sum
 - **Pipeline (Step 3):** Uses `config/ai_config.yaml` (environment: dev/stage/production). In **dev** with **no** API key set, the pipeline uses a **template fallback** (no LLM, no cost). For real insights, set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`, or use Bedrock (IAM).
 - **Optional:** `QBR_AGENT_MODEL=anthropic` to force Claude for chat; default is OpenAI gpt-4o-mini.  
   **Cost:** See [Reducing AI cost](#reducing-ai-cost) below.
+- **GPT Store / connectors:** When hosting the API for Custom GPT Actions or Zapier/n8n, set `QBR_PUBLIC_URL` (e.g. `https://your-app.fly.dev`) and optionally `QBR_API_KEY` for auth. See **`docs/gpt-store-and-connectors.md`**.
 
 ### Reducing AI cost
 
@@ -134,14 +135,6 @@ streamlit run dashboard/overview.py
 
 Overview of template, ingestion, metrics, trend views, and execution. See `docs/dashboard-requirements.md`.
 
-### MCP (GPT Store / tool server)
-
-```bash
-.venv/bin/python -m qbr_agent.mcp_server
-```
-
-Exposes `run_qbr(brand_id, quarter, ...)` as an MCP tool. See `docs/ai-and-mcp-integration.md` for manifest and wiring.
-
 ---
 
 ## Next steps and docs
@@ -150,6 +143,7 @@ Exposes `run_qbr(brand_id, quarter, ...)` as an MCP tool. See `docs/ai-and-mcp-i
 - **Database schema:** `docs/database-schema.md` – documents index, extracted docs, ChromaDB, outputs
 - **Backend folder structure:** `docs/backend-folder-structure.md` – directory layout and roles
 - **Agent tool definitions:** `docs/agent-tool-definitions.md` – LangGraph / CrewAI ready tool specs
+- **GPT Store and connectors:** `docs/gpt-store-and-connectors.md` – Use the agent from Custom GPT Actions or HTTP connectors (Zapier, n8n, etc.)
 - **Workflow and pipeline:** `docs/workflow-seven-steps.md`
 - **Architecture and diagrams:** `docs/architecture-diagrams.md`
 - **AI agent restructure:** `docs/qbr-ai-agent-restructure-review.md`

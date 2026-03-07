@@ -131,7 +131,7 @@ Deliverable: User can ask “Why did revenue drop?” or “Generate QBR for Bra
 2. **Adopt an agent framework early** (e.g. LangGraph) so tool selection and reasoning are explicit; then add tools one by one (search → analyze → chart → report).
 3. **Add parsers incrementally:** CSV (done) → Excel → PPT (slides/text) → PDF. Normalize all to a common JSON schema so the pipeline and vector index can consume the same structured data.
 4. **Introduce the vector store** as soon as you have multiple documents or past QBRs to search; semantic search is what turns the system from “run a report” into “answer my question.”
-5. **Document the new architecture** in `docs/` (e.g. update `architecture-diagrams.md` and add an “agent architecture” doc) and keep `docs/ai-and-mcp-integration.md` in sync with the new tools and API.
+5. **Document the new architecture** in `docs/` (e.g. update `architecture-diagrams.md` and add an “agent architecture” doc); see `docs/system-architecture.md` and `docs/agent-tool-definitions.md`.
 
 ---
 
@@ -139,5 +139,5 @@ Deliverable: User can ask “Why did revenue drop?” or “Generate QBR for Bra
 
 - **Requirements source:** `qbr_ai_agent_requirements.md` (external).
 - **Current workflow:** `docs/workflow-seven-steps.md`, `qbr_agent/pipeline.py`.
-- **Current MCP:** `qbr_agent/mcp_server.py`, `docs/ai-and-mcp-integration.md`.
-- **AI/config:** `docs/ai-and-mcp-integration.md`, `config/ai_config.yaml`.
+- **Current agent:** FastAPI (`app/`) + LangGraph (`agent/`); see `docs/agent-tool-definitions.md`, `docs/system-architecture.md`. (MCP server removed; use the chat API instead.)
+- **AI/config:** `config/ai_config.yaml`, `.env` for API keys.

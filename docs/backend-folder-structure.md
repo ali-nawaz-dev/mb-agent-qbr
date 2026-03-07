@@ -44,8 +44,7 @@ QBR Creator/
 │   ├── narrative_prompts.py      # Step 5: narrative drafting
 │   ├── deck_assembler.py         # Step 6: PPTX from master template
 │   ├── insights_log.py          # Step 7: JSON/CSV insights log
-│   ├── snapshot_store.py        # Save/load KPI snapshots (optional)
-│   └── mcp_server.py            # MCP server (FastMCP), run_qbr tool
+│   └── snapshot_store.py        # Save/load KPI snapshots (optional)
 │
 ├── config/                       # YAML/JSON configuration
 │   ├── field_mapping.yaml        # Raw → canonical field mapping for ingestion

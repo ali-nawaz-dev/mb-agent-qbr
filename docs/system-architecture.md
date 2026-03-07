@@ -11,7 +11,6 @@ flowchart TB
   subgraph users [Users]
     User["User (Browser)"]
     CLI["CLI / Scripts"]
-    MCP["MCP Client (e.g. GPT)"]
   end
 
   subgraph qbr [QBR Creator]
@@ -30,7 +29,6 @@ flowchart TB
 
   User -->|"Chat, Upload, Download"| API
   CLI -->|"run_pipeline()"| Pipeline
-  MCP -->|"run_qbr tool"| Pipeline
 
   API --> Agent
   API --> Uploads
