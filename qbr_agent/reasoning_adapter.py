@@ -104,7 +104,7 @@ def _call_openai(prompt: str, model_id: str, api_key: str) -> str:
             {"role": "user", "content": prompt},
         ],
         temperature=0.3,
-        max_tokens=2000,
+        max_tokens=int(os.environ.get("QBR_REASONING_MAX_TOKENS", "1500")),
     )
     return (response.choices[0].message.content or "").strip()
 

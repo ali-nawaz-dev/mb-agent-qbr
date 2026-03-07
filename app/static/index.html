@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QBR AI Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #fff;
+      color: #0d0d0d;
+      display: flex;
+      flex-direction: column;
+    }
+    /* Top bar */
+    .top-bar {
+      height: 52px;
+      padding: 0 16px;
+      border-bottom: 1px solid #e5e5e5;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      background: #fff;
+    }
+    .top-bar .brand {
+      font-size: 15px;
+      font-weight: 600;
+      color: #0d0d0d;
+    }
+    .top-bar .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .top-bar .btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      font-family: inherit;
+      background: transparent;
+      color: #0d0d0d;
+    }
+    .top-bar .btn:hover { background: #f0f0f0; }
+    .top-bar .btn.primary { background: #0d0d0d; color: #fff; }
+    .top-bar .btn.primary:hover { background: #333; }
+    .top-bar input[type="file"] { display: none; }
+
+    /* Main chat area */
+    .chat-main {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 120px;
+    }
+    .chat-inner {
+      width: 100%;
+      max-width: 48rem;
+    }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      padding: 48px 24px;
+    }
+    .empty-state h2 {
+      font-size: 24px;
+      font-weight: 600;
+      margin: 0 0 8px;
+      color: #0d0d0d;
+    }
+    .empty-state p {
+      font-size: 15px;
+      color: #666;
+      margin: 0 0 32px;
+      line-height: 1.5;
+    }
+    .suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 32px;
+    }
+    .suggestion {
+      padding: 10px 16px;
+      border-radius: 16px;
+      font-size: 13px;
+      background: #f0f0f0;
+      color: #0d0d0d;
+      cursor: pointer;
+      border: none;
+      font-family: inherit;
+    }
+    .suggestion:hover { background: #e5e5e5; }
+    .drop-zone {
+      border: 2px dashed #d0d0d0;
+      border-radius: 12px;
+      padding: 32px 24px;
+      text-align: center;
+      background: #fafafa;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .drop-zone:hover, .drop-zone.dragover { border-color: #0d0d0d; background: #f0f0f0; }
+    .drop-zone .icon { font-size: 28px; margin-bottom: 8px; opacity: 0.6; }
+    .drop-zone .label { font-size: 14px; color: #666; }
+    .drop-zone .hint { font-size: 12px; color: #999; margin-top: 4px; }
+
+    /* Messages */
+    .msg {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 20px 0;
+      animation: msgIn 0.2s ease;
+    }
+    @keyframes msgIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .msg.user { flex-direction: row-reverse; }
+    .msg .avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .msg.agent .avatar { background: #0d0d0d; color: #fff; }
+    .msg.user .avatar { background: #0d0d0d; color: #fff; }
+    .msg .content {
+      max-width: 85%;
+      line-height: 1.6;
+      font-size: 15px;
+    }
+    .msg.agent .content { color: #0d0d0d; }
+    .msg.user .content {
+      background: #0d0d0d;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.agent .content {
+      padding: 10px 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg .content a { color: #0066cc; }
+    .msg.user .content a { color: #99c2ff; }
+    .msg .content .typing {
+      display: flex;
+      gap: 4px;
+      padding: 4px 0;
+    }
+    .msg .content .typing span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #999;
+      animation: typing 0.6s ease-in-out infinite;
+    }
+    .msg .content .typing span:nth-child(2) { animation-delay: 0.1s; }
+    .msg .content .typing span:nth-child(3) { animation-delay: 0.2s; }
+    @keyframes typing {
+      0%, 100% { transform: translateY(0); opacity: 0.5; }
+      50% { transform: translateY(-4px); opacity: 1; }
+    }
+    .msg .file-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      background: #f0f0f0;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-top: 6px;
+    }
+    .msg.user .file-badge { background: rgba(255,255,255,0.2); }
+    .msg .content a.download-link {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 6px 12px;
+      background: #0d0d0d;
+      color: #fff;
+      border-radius: 6px;
+      text-decoration: none;
+      font-size: 0.9em;
+    }
+    .msg .content a.download-link:hover { background: #333; }
+
+    /* Input area - fixed at bottom */
+    .input-wrap {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 16px;
+      background: #fff;
+      border-top: 1px solid #e5e5e5;
+    }
+    .input-inner {
+      max-width: 48rem;
+      margin: 0 auto;
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+      background: #f5f5f5;
+      border-radius: 12px;
+      padding: 10px 12px;
+      border: 1px solid #e5e5e5;
+    }
+    .input-inner:focus-within { border-color: #0d0d0d; box-shadow: 0 0 0 2px rgba(13,13,13,0.1); }
+    .input-inner textarea {
+      flex: 1;
+      min-height: 24px;
+      max-height: 160px;
+      padding: 6px 0;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 15px;
+      resize: none;
+      outline: none;
+    }
+    .input-inner textarea::placeholder { color: #999; }
+    .input-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .input-actions button {
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      cursor: pointer;
+      font-size: 18px;
+      color: #666;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .input-actions button:hover { background: #e5e5e5; color: #0d0d0d; }
+    .input-actions button.send {
+      background: #0d0d0d;
+      color: #fff;
+    }
+    .input-actions button.send:hover { background: #333; }
+    .input-actions button.send:disabled { opacity: 0.5; cursor: not-allowed; }
+    .input-actions input[type="file"] { display: none; }
+    .input-actions label {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 18px;
+      color: #666;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+    }
+    .input-actions label:hover { background: #e5e5e5; color: #0d0d0d; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="top-bar">
+    <span class="brand">QBR AI Agent</span>
+    <div class="actions">
+      <label class="btn" for="fileInputTop">Upload file</label>
+      <input type="file" id="fileInputTop" accept=".csv,.xlsx,.xls,.pptx,.ppt,.pdf,.txt" />
+      <button type="button" class="btn" id="newChatBtn">New chat</button>
+    </div>
+  </header>
+
+  <main class="chat-main">
+    <div class="chat-inner">
+      <div class="empty-state" id="emptyState">
+        <h2>How can I help you today?</h2>
+        <p>Upload documents or ask questions. I can analyze metrics, search your data, and generate QBR reports.</p>
+        <div class="suggestions">
+          <button type="button" class="suggestion" data-q="What metrics do we have?">What metrics do we have?</button>
+          <button type="button" class="suggestion" data-q="Generate a QBR report for BRAND123 for 2024Q4">Generate a QBR report</button>
+          <button type="button" class="suggestion" data-q="Why did revenue change this quarter?">Why did revenue change?</button>
+        </div>
+        <div class="drop-zone" id="dropZone">
+          <label for="fileInputDrop" style="cursor:pointer;display:block;">
+            <input type="file" id="fileInputDrop" accept=".csv,.xlsx,.xls,.pptx,.ppt,.pdf,.txt" style="display:none" />
+            <div class="icon">&#128196;</div>
+            <div class="label">Drop a file here or click to upload</div>
+            <div class="hint">CSV, Excel, PowerPoint, PDF, or TXT</div>
+          </label>
+        </div>
+      </div>
+      <div id="messageList"></div>
+    </div>
+  </main>
+
+  <div class="input-wrap">
+    <div class="input-inner">
+      <textarea id="input" rows="1" placeholder="Message QBR Agent…" autofocus></textarea>
+      <div class="input-actions">
+        <label for="fileInputBottom" title="Attach file">
+          <input type="file" id="fileInputBottom" accept=".csv,.xlsx,.xls,.pptx,.ppt,.pdf,.txt" />
+          <span>&#128206;</span>
+        </label>
+        <button type="button" class="send" id="sendBtn" title="Send">&#9654;</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+(function() {
+  var messagesEl = document.getElementById('messageList');
+  var emptyState = document.getElementById('emptyState');
+  var inputEl = document.getElementById('input');
+  var sendBtn = document.getElementById('sendBtn');
+  var fileInputTop = document.getElementById('fileInputTop');
+  var fileInputBottom = document.getElementById('fileInputBottom');
+  var fileInputDrop = document.getElementById('fileInputDrop');
+  var dropZone = document.getElementById('dropZone');
+  var newChatBtn = document.getElementById('newChatBtn');
+  var lastUpload = null;
+
+  function hideEmpty() {
+    if (emptyState) emptyState.classList.add('hidden');
+  }
+
+  function appendMessage(role, content, isPlaceholder) {
+    hideEmpty();
+    var msg = document.createElement('div');
+    msg.className = 'msg ' + role;
+    var avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = role === 'user' ? 'You' : 'AI';
+    var contentEl = document.createElement('div');
+    contentEl.className = 'content';
+    if (isPlaceholder) {
+      contentEl.innerHTML = '<div class="typing"><span></span><span></span><span></span></div>';
+    } else {
+      contentEl.textContent = content;
+      contentEl.innerHTML = contentEl.innerHTML.replace(
+        /(https?:\/\/[^\s]+)/g,
+        '<a href="$1" target="_blank" rel="noopener">$1</a>'
+      );
+    }
+    msg.appendChild(avatar);
+    msg.appendChild(contentEl);
+    messagesEl.appendChild(msg);
+    scrollChatToBottom();
+    return contentEl;
+  }
+
+  function scrollChatToBottom() {
+    var chatMain = document.querySelector('.chat-main');
+    if (chatMain) chatMain.scrollTop = chatMain.scrollHeight;
+  }
+
+  function appendUserMessage(text, fileName) {
+    hideEmpty();
+    var msg = document.createElement('div');
+    msg.className = 'msg user';
+    var avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = 'You';
+    var contentEl = document.createElement('div');
+    contentEl.className = 'content';
+    contentEl.textContent = text;
+    if (fileName) {
+      var badge = document.createElement('div');
+      badge.className = 'file-badge';
+      badge.textContent = 'File: ' + fileName;
+      contentEl.appendChild(badge);
+    }
+    msg.appendChild(avatar);
+    msg.appendChild(contentEl);
+    messagesEl.appendChild(msg);
+    scrollChatToBottom();
+  }
+
+  function setContent(el, content) {
+    if (!el) return;
+    var escaped = (content || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    el.innerHTML = escaped
+      .replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
+      .replace(/(\/download\/deck\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+)/g, '<a href="$1" class="download-link">Download QBR deck</a>');
+  }
+
+  function send() {
+    var q = (inputEl && inputEl.value || '').trim();
+    if (!q) return;
+    inputEl.value = '';
+    appendUserMessage(q);
+    var placeholder = appendMessage('agent', '', true);
+    sendBtn.disabled = true;
+    var body = { question: q };
+    if (lastUpload) body.recent_upload = lastUpload;
+    fetch('/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function(res) { return res.text().then(function(text) { return { ok: res.ok, status: res.status, text: text }; }); })
+      .then(function(r) {
+        var data = {};
+        try { if (r.text) data = JSON.parse(r.text); } catch (_) {}
+        var answer = data.answer;
+        if (!answer && !r.ok) answer = (data.detail && (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail))) || ('Error ' + r.status);
+        if (!answer) answer = 'Done.';
+        setContent(placeholder, answer);
+      })
+      .catch(function(e) {
+        setContent(placeholder, 'Network error: ' + (e && e.message || 'Could not reach server.'));
+      })
+      .finally(function() {
+        sendBtn.disabled = false;
+        scrollChatToBottom();
+      });
+  }
+
+  function doUpload(file) {
+    if (!file) return;
+    var fileName = file.name || 'file';
+    appendUserMessage('Uploaded a file', fileName);
+    var placeholder = appendMessage('agent', '', true);
+    var fd = new FormData();
+    fd.append('file', file);
+    fetch('/upload', { method: 'POST', body: fd })
+      .then(function(res) { return res.text().then(function(text) { return { ok: res.ok, status: res.status, text: text }; }); })
+      .then(function(r) {
+        var data = {};
+        try { if (r.text) data = JSON.parse(r.text); } catch (_) {}
+        if (r.ok) {
+          lastUpload = { filename: data.filename || fileName, brand_id: data.brand_id || null, quarter: data.quarter || null };
+          setContent(placeholder, 'File "' + (data.filename || fileName) + '" is indexed. You can ask about it or request a QBR report (e.g. "Generate a QBR for BRAND123 for 2024Q4").');
+        } else {
+          var errMsg = (data.detail && (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail))) || ('Server error ' + r.status);
+          setContent(placeholder, 'Upload failed: ' + errMsg);
+        }
+      })
+      .catch(function(e) {
+        setContent(placeholder, 'Upload error: ' + (e && e.message || 'Network or server error.'));
+      })
+      .finally(function() {
+        if (fileInputTop) fileInputTop.value = '';
+        if (fileInputBottom) fileInputBottom.value = '';
+        if (fileInputDrop) fileInputDrop.value = '';
+        scrollChatToBottom();
+      });
+  }
+
+  window.send = send;
+  if (sendBtn) sendBtn.addEventListener('click', send);
+  if (inputEl) inputEl.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+
+  if (fileInputTop) fileInputTop.addEventListener('change', function() {
+    var file = fileInputTop.files && fileInputTop.files[0];
+    doUpload(file);
+  });
+  if (fileInputBottom) fileInputBottom.addEventListener('change', function() {
+    var file = fileInputBottom.files && fileInputBottom.files[0];
+    doUpload(file);
+  });
+  if (fileInputDrop) fileInputDrop.addEventListener('change', function() {
+    var file = fileInputDrop.files && fileInputDrop.files[0];
+    doUpload(file);
+  });
+
+  if (dropZone) {
+    dropZone.addEventListener('dragover', function(e) { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', function() { dropZone.classList.remove('dragover'); });
+    dropZone.addEventListener('drop', function(e) {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) doUpload(file);
+    });
+  }
+
+  var suggestions = document.querySelectorAll('.suggestion');
+  for (var i = 0; i < suggestions.length; i++) {
+    suggestions[i].addEventListener('click', function() {
+      var q = this.getAttribute('data-q');
+      if (q && inputEl) { inputEl.value = q; send(); }
+    });
+  }
+
+  if (newChatBtn) newChatBtn.addEventListener('click', function() {
+    while (messagesEl.firstChild) messagesEl.removeChild(messagesEl.firstChild);
+    if (emptyState) emptyState.classList.remove('hidden');
+    lastUpload = null;
+  });
+
+})();
+  </script>
+</body>
+</html>

@@ -2,6 +2,9 @@
 # - Reasoning model selection (Step 3: metric selection & insight generation)
 # - Environment switch: Dev (free/cheap) / Stage / Production (AWS)
 #
+# Cost: Use dev + gpt-4o-mini (default) for lowest cost. No key = template fallback (no LLM).
+# Chat agent uses gpt-4o-mini by default; set QBR_AGENT_MODEL=anthropic only if you need Claude.
+#
 # API keys: In dev, if neither OPENAI_API_KEY nor ANTHROPIC_API_KEY is set,
 # the pipeline uses a template fallback (no LLM call, no cost). For real AI,
 # set the key for your provider or use Bedrock (IAM).
