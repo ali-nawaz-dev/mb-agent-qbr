@@ -164,23 +164,61 @@
     }
     .msg .content a { color: #0066cc; }
     .msg.user .content a { color: #99c2ff; }
-    .msg .content .typing {
-      display: flex;
-      gap: 4px;
-      padding: 4px 0;
+    /* Agent thinking state (familiar pattern: Claude / ChatGPT / MCP) */
+    .agent-thinking {
+      padding: 12px 0;
+      min-width: 200px;
     }
-    .msg .content .typing span {
+    .agent-thinking-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #333;
+      margin-bottom: 10px;
+    }
+    .agent-thinking-dots {
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .agent-thinking-dots span {
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background: #999;
-      animation: typing 0.6s ease-in-out infinite;
+      background: #0066cc;
+      animation: thinking-bounce 0.6s ease-in-out infinite;
     }
-    .msg .content .typing span:nth-child(2) { animation-delay: 0.1s; }
-    .msg .content .typing span:nth-child(3) { animation-delay: 0.2s; }
-    @keyframes typing {
+    .agent-thinking-dots span:nth-child(2) { animation-delay: 0.1s; }
+    .agent-thinking-dots span:nth-child(3) { animation-delay: 0.2s; }
+    @keyframes thinking-bounce {
       0%, 100% { transform: translateY(0); opacity: 0.5; }
       50% { transform: translateY(-4px); opacity: 1; }
+    }
+    .agent-thinking-bar {
+      height: 3px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, #e5e5e5 0%, #d0d0d0 50%, #e5e5e5 100%);
+      background-size: 200% 100%;
+      animation: thinking-shimmer 1.8s ease-in-out infinite;
+    }
+    @keyframes thinking-shimmer {
+      0% { background-position: 100% 0; }
+      100% { background-position: -100% 0; }
+    }
+    .agent-thinking-hint {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #888;
+      min-height: 18px;
+    }
+    .agent-thinking-hint span {
+      animation: thinking-fade 2.5s ease-in-out infinite;
+    }
+    @keyframes thinking-fade {
+      0%, 100% { opacity: 0.6; }
+      50% { opacity: 1; }
     }
     .msg .file-badge {
       display: inline-flex;
@@ -204,6 +242,51 @@
       font-size: 0.9em;
     }
     .msg .content a.download-link:hover { background: #333; }
+
+    /* Agent thinking / tool steps (Claude/MCP-style) */
+    .agent-steps {
+      margin-bottom: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #eee;
+    }
+    .step-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 6px 0;
+      font-size: 13px;
+      color: #555;
+      animation: step-reveal 0.35s ease-out both;
+    }
+    @keyframes step-reveal {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .step-row .step-icon {
+      flex-shrink: 0;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #e5e5e5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+    }
+    .step-row.tool_start .step-icon { background: #d4e8ff; color: #0066cc; }
+    .step-row.tool_end .step-icon { background: #e0f0e0; color: #0a6b0a; }
+    .step-row.thinking .step-icon { background: #f5f0e6; color: #8b7355; }
+    .step-row .step-body { flex: 1; min-width: 0; }
+    .step-row .step-label { font-weight: 500; color: #333; }
+    .step-row .step-preview {
+      margin-top: 2px;
+      font-size: 12px;
+      color: #666;
+      max-height: 3em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .agent-answer { margin-top: 4px; }
 
     /* Input area - fixed at bottom */
     .input-wrap {
@@ -356,7 +439,15 @@
     var contentEl = document.createElement('div');
     contentEl.className = 'content';
     if (isPlaceholder) {
-      contentEl.innerHTML = '<div class="typing"><span></span><span></span><span></span></div>';
+      contentEl.innerHTML = '<div class="agent-thinking">' +
+        '<div class="agent-thinking-label">' +
+        '<span class="agent-thinking-dots"><span></span><span></span><span></span></span>' +
+        'Thinking…' +
+        '</div>' +
+        '<div class="agent-thinking-bar"></div>' +
+        '<div class="agent-thinking-hint"><span>Understanding your question</span></div>' +
+        '</div>';
+      startThinkingHints(contentEl);
     } else {
       contentEl.textContent = content;
       contentEl.innerHTML = contentEl.innerHTML.replace(
@@ -374,6 +465,38 @@
   function scrollChatToBottom() {
     var chatMain = document.querySelector('.chat-main');
     if (chatMain) chatMain.scrollTop = chatMain.scrollHeight;
+  }
+
+  var thinkingPhrases = [
+    'Understanding your question',
+    'Searching documents',
+    'Checking metrics',
+    'Preparing response',
+    'Generating report',
+    'Analyzing data'
+  ];
+  var thinkingPhraseIndex = 0;
+
+  function startThinkingHints(contentEl) {
+    var hintEl = contentEl ? contentEl.querySelector('.agent-thinking-hint span') : null;
+    if (!hintEl) return;
+    var interval = setInterval(function() {
+      if (!contentEl || !contentEl.querySelector('.agent-thinking-hint span')) {
+        clearInterval(interval);
+        return;
+      }
+      thinkingPhraseIndex = (thinkingPhraseIndex + 1) % thinkingPhrases.length;
+      var span = contentEl.querySelector('.agent-thinking-hint span');
+      if (span) span.textContent = thinkingPhrases[thinkingPhraseIndex];
+    }, 2200);
+    contentEl._thinkingInterval = interval;
+  }
+
+  function clearThinkingInterval(contentEl) {
+    if (contentEl && contentEl._thinkingInterval) {
+      clearInterval(contentEl._thinkingInterval);
+      contentEl._thinkingInterval = null;
+    }
   }
 
   function appendUserMessage(text, fileName) {
@@ -406,6 +529,37 @@
       .replace(/(\/download\/deck\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+)/g, '<a href="$1" class="download-link">Download QBR deck</a>');
   }
 
+  function buildStepsHtml(steps) {
+    if (!steps || steps.length === 0) return '';
+    var html = '<div class="agent-steps">';
+    for (var i = 0; i < steps.length; i++) {
+      var s = steps[i];
+      var delay = (i * 0.06) + 's';
+      var row = '<div class="step-row ' + (s.type || '') + '" style="animation-delay:' + delay + '">';
+      var icon = '·';
+      if (s.type === 'tool_start') icon = '⋯';
+      if (s.type === 'tool_end') icon = '✓';
+      if (s.type === 'thinking') icon = '◆';
+      row += '<span class="step-icon">' + icon + '</span><div class="step-body"><span class="step-label">' + (s.label || s.tool || s.type) + '</span>';
+      if (s.result_preview) row += '<div class="step-preview">' + (s.result_preview || '').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</div>';
+      if (s.content && s.type === 'thinking') row += '<div class="step-preview">' + (s.content || '').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</div>';
+      row += '</div></div>';
+      html += row;
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function setContentWithSteps(el, answer, steps) {
+    if (!el) return;
+    var stepsHtml = buildStepsHtml(steps);
+    var answerEscaped = (answer || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    var answerLinked = answerEscaped
+      .replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
+      .replace(/(\/download\/deck\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+)/g, '<a href="$1" class="download-link">Download QBR deck</a>');
+    el.innerHTML = (stepsHtml ? stepsHtml + '<div class="agent-answer">' : '') + answerLinked + (stepsHtml ? '</div>' : '');
+  }
+
   function send() {
     var q = (inputEl && inputEl.value || '').trim();
     if (!q) return;
@@ -421,14 +575,20 @@
       body: JSON.stringify(body)
     }).then(function(res) { return res.text().then(function(text) { return { ok: res.ok, status: res.status, text: text }; }); })
       .then(function(r) {
+        clearThinkingInterval(placeholder);
         var data = {};
         try { if (r.text) data = JSON.parse(r.text); } catch (_) {}
         var answer = data.answer;
         if (!answer && !r.ok) answer = (data.detail && (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail))) || ('Error ' + r.status);
         if (!answer) answer = 'Done.';
-        setContent(placeholder, answer);
+        if (data.steps && data.steps.length > 0) {
+          setContentWithSteps(placeholder, answer, data.steps);
+        } else {
+          setContent(placeholder, answer);
+        }
       })
       .catch(function(e) {
+        clearThinkingInterval(placeholder);
         setContent(placeholder, 'Network error: ' + (e && e.message || 'Could not reach server.'));
       })
       .finally(function() {

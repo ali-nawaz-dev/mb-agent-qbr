@@ -88,6 +88,7 @@ class AskRequest(BaseModel):
 
 class AskResponse(BaseModel):
     answer: str
+    steps: list[dict] | None = None  # For UI: thinking + tool_start/tool_end
 
 
 @app.post("/upload")
@@ -171,10 +172,10 @@ def download_deck(brand_id: str, quarter: str, _: None = Depends(_optional_api_k
 @app.post("/ask", response_model=AskResponse)
 def ask(req: AskRequest, _: None = Depends(_optional_api_key)):
     """Ask the AI agent a question. It can search documents, analyze metrics, and generate QBR reports."""
-    from agent.run import run_agent
+    from agent.run import run_agent_with_steps
     recent = req.recent_upload.model_dump() if req.recent_upload else None
-    answer = run_agent(req.question, recent_upload=recent)
-    return AskResponse(answer=answer)
+    answer, steps = run_agent_with_steps(req.question, recent_upload=recent)
+    return AskResponse(answer=answer, steps=steps)
 
 
 def _custom_openapi():
