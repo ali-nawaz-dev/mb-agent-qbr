@@ -146,6 +146,10 @@ Exposes `run_qbr(brand_id, quarter, ...)` as an MCP tool. See `docs/ai-and-mcp-i
 
 ## Next steps and docs
 
+- **System architecture:** `docs/system-architecture.md` – full system diagram, data flow, deployment view
+- **Database schema:** `docs/database-schema.md` – documents index, extracted docs, ChromaDB, outputs
+- **Backend folder structure:** `docs/backend-folder-structure.md` – directory layout and roles
+- **Agent tool definitions:** `docs/agent-tool-definitions.md` – LangGraph / CrewAI ready tool specs
 - **Workflow and pipeline:** `docs/workflow-seven-steps.md`
 - **Architecture and diagrams:** `docs/architecture-diagrams.md`
 - **AI agent restructure:** `docs/qbr-ai-agent-restructure-review.md`
