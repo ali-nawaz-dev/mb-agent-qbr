@@ -167,15 +167,17 @@ qbr-creator/
 │   ├── qbr_outline.yaml    Deck section / slide structure
 │   └── baseline_kpis.yaml  KPI priority and display config
 │
-├── outputs/                Generated artifacts
-│   ├── pptx/               QBR decks: {brand_id}_{quarter}_QBR.pptx
-│   ├── insights_logs/      JSON + CSV insight logs
-│   └── snapshots/          KPI snapshots: {brand_id}/{quarter}.json
-│
-├── data_store/             Runtime data (gitignored in prod)
-│   ├── documents.json      Ingested document index
-│   ├── extracted/          Per-document extracted data JSON
-│   └── chroma/             ChromaDB vector store
+├── data/                   Runtime + sample data
+│   ├── uploads/            Uploaded raw files (gitignored)
+│   ├── outputs/            Generated artifacts (gitignored)
+│   │   ├── pptx/           QBR decks: {brand_id}_{quarter}_QBR.pptx
+│   │   ├── insights_logs/  JSON + CSV insight logs
+│   │   └── snapshots/      KPI snapshots: {brand_id}/{quarter}.json
+│   ├── store/              Structured store + vector index (gitignored)
+│   │   ├── documents.json  Ingested document index
+│   │   ├── extracted/      Per-document extracted data JSON
+│   │   └── chroma/         ChromaDB vector store
+│   └── samples/            Sample input files (committed)
 │
 ├── pyproject.toml          ← Python 3.13 declared here (requires-python = ">=3.13")
 ├── .python-version         ← 3.13 (read by pyenv / mise / asdf)

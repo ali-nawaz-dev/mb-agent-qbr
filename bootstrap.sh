@@ -102,12 +102,13 @@ fi
 # ─── 5. Create runtime directories ───────────────────────────────────────────
 info "Creating runtime directories..."
 mkdir -p \
-    uploads \
-    outputs/pptx \
-    outputs/insights_logs \
-    outputs/snapshots \
-    data_store/chroma \
-    data_store/extracted \
+    data/uploads \
+    data/outputs/pptx \
+    data/outputs/insights_logs \
+    data/outputs/snapshots \
+    data/store/chroma \
+    data/store/extracted \
+    data/samples \
     assets
 success "Runtime directories ready."
 
@@ -130,7 +131,7 @@ echo "    streamlit run dashboard/overview.py"
 echo "    → http://localhost:8501"
 echo ""
 echo -e "  ${BOLD}Run the ingestion CLI:${NC}"
-echo "    python -m workers.ingestion_worker --file sample_data/BRAND123_2024Q4.csv"
+echo "    python -m workers.ingestion_worker --file data/samples/BRAND123_2024Q4.csv"
 echo ""
 echo -e "  ${BOLD}Deploy to AWS:${NC}"
 echo "    ./deploy.sh"

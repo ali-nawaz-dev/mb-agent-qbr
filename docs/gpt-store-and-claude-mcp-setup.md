@@ -125,7 +125,7 @@ No code changes needed. The `/openapi.json` endpoint is already configured.
    ```
 
 5. **Save and test** the GPT:
-   - Upload `sample_data/BRAND123_2024Q4.csv`
+   - Upload `data/samples/BRAND123_2024Q4.csv`
    - Ask: *"Generate a QBR report for BRAND123 for 2024Q4"*
    - The GPT should call the `ask` action and return a download link.
 

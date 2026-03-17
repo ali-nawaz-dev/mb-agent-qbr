@@ -25,7 +25,7 @@ from .models import (
 
 
 _BASE_DIR = Path(__file__).resolve().parents[1]
-_SNAPSHOT_DIR = _BASE_DIR / "outputs" / "snapshots"
+_SNAPSHOT_DIR = _BASE_DIR / "data" / "outputs" / "snapshots"
 _FIELD_MAPPING = _BASE_DIR / "config" / "field_mapping.yaml"
 
 

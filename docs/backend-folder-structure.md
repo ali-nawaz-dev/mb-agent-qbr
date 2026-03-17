@@ -70,19 +70,20 @@ QBR Creator/
 ├── assets/                       # Static assets for pipeline
 │   └── qbr_master_template.potx  # PowerPoint master (required for deck generation)
 │
-├── data_store/                   # Runtime data (created by app)
-│   ├── documents.json            # Index of ingested documents
-│   ├── extracted/                # {doc_id}.json per document
-│   └── chroma/                   # ChromaDB persistence (vector index)
-│
-├── uploads/                      # Uploaded files (created by app)
-│   ├── {doc_id}/                 # One folder per document, original file
-│   └── {brand_id}/{quarter}/     # Copies by brand/quarter for pipeline
-│
-├── outputs/                      # Pipeline outputs (created by pipeline)
-│   ├── pptx/                     # Generated .pptx decks
-│   ├── insights_logs/            # JSON and CSV insights logs
-│   └── snapshots/                # KPI snapshots per brand/quarter (optional)
+├── data/                         # All runtime + sample data (gitignored except samples/)
+│   ├── uploads/                  # Uploaded files (created by app)
+│   │   ├── {doc_id}/             # One folder per document, original file
+│   │   └── {brand_id}/{quarter}/ # Copies by brand/quarter for pipeline
+│   ├── store/                    # Structured store (created by app)
+│   │   ├── documents.json        # Index of ingested documents
+│   │   ├── extracted/            # {doc_id}.json per document
+│   │   └── chroma/               # ChromaDB persistence (vector index)
+│   ├── outputs/                  # Pipeline outputs (created by pipeline)
+│   │   ├── pptx/                 # Generated .pptx decks
+│   │   ├── insights_logs/        # JSON and CSV insights logs
+│   │   └── snapshots/            # KPI snapshots per brand/quarter
+│   └── samples/                  # Sample input files (committed to repo)
+│       └── BRAND123_2024Q4.csv
 │
 ├── dashboard/                    # Streamlit dashboard (optional)
 │   └── overview.py              # Template, ingestion, metrics, trends, execution
@@ -116,8 +117,7 @@ QBR Creator/
 │   ├── gpt-store-and-claude-mcp-setup.md  # GPT Store + Claude MCP setup guide
 │   └── gpt-store-and-connectors.md        # HTTP connector guide (Zapier, n8n, Make)
 │
-├── sample_data/                  # Sample input (optional)
-│   └── BRAND123_2024Q4.csv
+├── tests/                        # Test suite
 │
 ├── bootstrap.sh                  # Local dev setup (venv, deps, .env, runtime dirs)
 ├── deploy.sh                     # AWS deployment (sam build + sam deploy)
