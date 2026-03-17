@@ -36,8 +36,9 @@ QBR Creator/
 ├── store/                        # Persistence and external data
 │   ├── __init__.py
 │   ├── structured.py             # documents index (documents.json) + extracted docs (extracted/{id}.json); save_extracted, list_documents, get_extracted, get_metrics_for_brand_quarter
-│   ├── vector_store.py           # ChromaDB: add_document, search_documents (chunking, collection qbr_documents)
-│   ├── vector_db.py              # Architecture naming: re-exports add_document, search_documents
+│   ├── vector_store.py           # ChromaDB: add_document, search_documents; skips ChromaDB on Lambda (LAMBDA_TASK_ROOT guard)
+│   ├── report_state.py           # Report lifecycle state machine: draft → pending_review → approved → denied → sent
+│   ├── report_review.py          # Review store: list_pending_reports, approve/deny/send_report, send log
 │   └── s3_client.py              # list_folder(bucket, prefix), download_file(bucket, key, path)
 │
 ├── qbr_agent/                    # Seven-step QBR pipeline
@@ -137,3 +138,127 @@ QBR Creator/
 - **store** → app.settings (paths); store.vector_store skips ChromaDB on Lambda (LAMBDA_TASK_ROOT guard)
 - **qbr_agent** → config/*, assets/*, optional store for snapshot/history
 - **aws/functions** → all of the above (copied by SAM Makefile build into each Lambda's artifact)
+
+---
+
+## Lambda 250 MB size analysis
+
+AWS Lambda enforces a **250 MB unzipped limit** on the total deployment package (function code + all referenced layers combined at runtime). This section documents how each function stays within that limit.
+
+### Key exclusions
+
+Two packages from `requirements.txt` must **never** be included in any Lambda deployment artifact:
+
+| Package | Installed size | Reason excluded |
+|---|---|---|
+| `chromadb` | ~300–500 MB | Local-dev vector store only. `store/vector_store.py` detects `LAMBDA_TASK_ROOT` at import time and skips all ChromaDB calls. |
+| `streamlit` | ~100 MB | Local dashboard (`dashboard/overview.py`) only. Never used in any Lambda handler. |
+
+`boto3` / `botocore` are also excluded from all packages — the Python 3.13 Lambda runtime provides them (~90 MB saving per function).
+
+---
+
+### Lambda layers
+
+Dependencies are split into two shared layers so heavy packages are installed once and reused across functions.
+
+#### `MBDataProcessingLayer`  (`aws/layers/data-processing/`)
+
+| Package | Approx. installed size |
+|---|---|
+| numpy | ~30 MB |
+| pandas | ~20 MB |
+| openpyxl | ~5 MB |
+| pdfplumber + pdfminer.six | ~8 MB |
+| python-pptx + lxml | ~8 MB |
+| PyYAML | ~1 MB |
+| pydantic + pydantic-core | ~8 MB |
+| python-dotenv | ~0.5 MB |
+| requests + certifi | ~1 MB |
+| **Layer total** | **~82 MB** ✓ |
+
+#### `MBAILibsLayer`  (`aws/layers/ai-libs/`)
+
+| Package | Approx. installed size |
+|---|---|
+| openai | ~3 MB |
+| anthropic | ~3 MB |
+| langchain-core | ~5 MB |
+| langchain-openai | ~1 MB |
+| langchain-anthropic | ~1 MB |
+| langgraph | ~3 MB |
+| httpx + httpcore + anyio | ~7 MB |
+| mcp | ~3 MB |
+| typing-extensions | ~0.5 MB |
+| **Layer total** | **~27 MB** ✓ |
+
+---
+
+### Per-function breakdown
+
+Each function's total = own package (handler + source modules) + referenced layers.
+
+#### `MBBatchSchedulerFunction`
+
+| Component | Size |
+|---|---|
+| handler.py | < 1 KB |
+| Layers | none |
+| **Total** | **< 1 MB** ✓ |
+
+No source modules needed — only uses `boto3` (runtime-provided) to send SQS messages.
+
+---
+
+#### `MBApiFunction`
+
+| Component | Size |
+|---|---|
+| handler.py | < 1 KB |
+| Function deps: fastapi, mangum, uvicorn | ~20 MB |
+| Source modules: app/, agent/, parsers/, store/, workers/, qbr_agent/, config/ | ~5 MB |
+| `MBDataProcessingLayer` | ~82 MB |
+| `MBAILibsLayer` | ~27 MB |
+| **Total** | **~134 MB** ✓ |
+
+---
+
+#### `MBBrandSummaryIngestFunction`
+
+| Component | Size |
+|---|---|
+| handler.py | < 1 KB |
+| Function deps: python-dotenv, requests | ~1 MB |
+| Source modules: workers/, parsers/, store/, config/ | ~3 MB |
+| `MBDataProcessingLayer` | ~82 MB |
+| **Total** | **~86 MB** ✓ |
+
+Does not need `MBAILibsLayer` — ingestion is a pure data-processing step with no LLM calls.
+
+---
+
+#### `MBQBRReportFunction`
+
+| Component | Size |
+|---|---|
+| handler.py | < 1 KB |
+| Function deps: python-dotenv, requests | ~1 MB |
+| Source modules: workers/, qbr_agent/, parsers/, store/, agent/, config/, assets/ | ~8 MB |
+| `MBDataProcessingLayer` | ~82 MB |
+| `MBAILibsLayer` | ~27 MB |
+| **Total** | **~118 MB** ✓ |
+
+This is the heaviest function (runs the full 7-step pipeline including PPTX assembly and LLM reasoning) but remains well under the 250 MB limit because `chromadb`, `streamlit`, `boto3`, and `botocore` are all excluded.
+
+---
+
+### Summary table
+
+| Function | Layers used | Estimated total | Limit |
+|---|---|---|---|
+| `MBBatchSchedulerFunction` | none | < 1 MB | 250 MB ✓ |
+| `MBApiFunction` | data-processing + ai-libs | ~134 MB | 250 MB ✓ |
+| `MBBrandSummaryIngestFunction` | data-processing | ~86 MB | 250 MB ✓ |
+| `MBQBRReportFunction` | data-processing + ai-libs | ~118 MB | 250 MB ✓ |
+
+All four functions are safely within the 250 MB Lambda deployment limit.
