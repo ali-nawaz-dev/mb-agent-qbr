@@ -54,32 +54,10 @@ QBR Creator/
 │   ├── insights_log.py          # Step 7: JSON/CSV insights log
 │   └── snapshot_store.py        # Save/load KPI snapshots (optional)
 │
-├── agents/                       # Agent layer (architecture naming); facade over agent/
-│   ├── __init__.py               # run_agent, run_agent_with_steps
-│   └── agent_brain.py            # run_agent(), run_agent_with_steps() → agent.run
-│
-├── tools/                        # Tools layer (architecture naming); wrappers over agent.tools
-│   ├── __init__.py               # Re-exports search_documents, analyze_metrics, generate_chart, generate_qbr_report, list_s3_folder, load_s3_folder
-│   ├── document_search.py       # search_documents
-│   ├── data_analysis.py         # analyze_growth, compare_quarters, detect_decline
-│   ├── chart_generator.py       # generate_chart
-│   └── qbr_report_generator.py  # generate_ppt_report, generate_pdf_report (PDF stub)
-│
-├── services/                     # Services layer (architecture naming)
-│   ├── __init__.py
-│   ├── analytics_service.py     # compare_quarters, detect_growth, detect_decline (facade over qbr_agent.history_service)
-│   └── insight_generator.py     # generate_insights (facade over qbr_agent.reasoning_adapter)
-│
-├── workers/                      # Worker entry points (architecture naming); for future Celery/SQS
+├── workers/                      # Worker entry points; SQS-ready for Lambda deployment
 │   ├── __init__.py
 │   ├── ingestion_worker.py      # run(path) → parsers.ingestion_pipeline.run_ingestion
 │   └── report_worker.py         # run(brand_id, quarter) → agent.tools.generate_qbr_report
-│
-├── models/                       # Models layer (architecture naming); re-exports
-│   ├── __init__.py
-│   ├── document_model.py        # ExtractedDocument (from parsers.schemas)
-│   ├── metric_model.py         # Brand, KPIRecord, MetricDefinition, Period (from qbr_agent.models)
-│   └── report_model.py         # DeckModel, SectionModel, SlideModel (from qbr_agent.models)
 │
 ├── config/                       # YAML/JSON configuration
 │   ├── field_mapping.yaml        # Raw → canonical field mapping for ingestion
@@ -108,18 +86,40 @@ QBR Creator/
 ├── dashboard/                    # Streamlit dashboard (optional)
 │   └── overview.py              # Template, ingestion, metrics, trends, execution
 │
+├── aws/                          # AWS cloud infrastructure (SAM / CloudFormation)
+│   ├── template.yaml             # SAM template: 4 Lambda functions, SQS queues, S3, EventBridge, IAM
+│   ├── samconfig.toml            # SAM deploy defaults (stack: mb-business-review, bucket: mb-business-review)
+│   ├── functions/
+│   │   ├── MBApiFunction/        # FastAPI → Mangum ASGI adapter (API Gateway trigger)
+│   │   ├── MBBrandSummaryIngestFunction/  # Ingestion pipeline (SQS trigger)
+│   │   ├── MBQBRReportFunction/  # Full QBR deck generation (SQS trigger)
+│   │   └── MBBatchSchedulerFunction/      # Quarterly batch trigger (EventBridge)
+│   │       (each: handler.py, requirements.txt, Makefile)
+│   └── layers/
+│       ├── data-processing/      # pandas, numpy, openpyxl, pdfplumber, python-pptx, pydantic
+│       └── ai-libs/              # openai, anthropic, langchain-*, langgraph, mcp
+│
 ├── docs/                         # Documentation
 │   ├── system-architecture.md    # Full system architecture diagram
-│   ├── database-schema.md       # Schema for index, extracted, ChromaDB, outputs
+│   ├── architecture-aws-lambda.md  # AWS Lambda production architecture reference
+│   ├── architecture-diagrams.md  # Production-grade Mermaid diagrams (C4, sequences)
+│   ├── database-schema.md        # Schema for index, extracted, ChromaDB, outputs
 │   ├── backend-folder-structure.md  # This file
 │   ├── agent-tool-definitions.md # Tool definitions (LangGraph / CrewAI ready)
-│   ├── workflow-seven-steps.md
-│   ├── architecture-diagrams.md
-│   └── ...
+│   ├── ingestion-flow.md         # Full end-to-end ingestion flow with Mermaid diagram
+│   ├── workflow-seven-steps.md   # Seven-step QBR pipeline breakdown
+│   ├── core-ai-task-and-layers.md  # Three-layer architecture (Input / AI / Output)
+│   ├── rule-based-vs-ai-layer.md # Decision framework: rule-based vs AI
+│   ├── dashboard-requirements.md # Streamlit dashboard spec
+│   ├── tech-specifications.md    # Stack, env vars, Python 3.13 rationale
+│   ├── gpt-store-and-claude-mcp-setup.md  # GPT Store + Claude MCP setup guide
+│   └── gpt-store-and-connectors.md        # HTTP connector guide (Zapier, n8n, Make)
 │
 ├── sample_data/                  # Sample input (optional)
 │   └── BRAND123_2024Q4.csv
 │
+├── bootstrap.sh                  # Local dev setup (venv, deps, .env, runtime dirs)
+├── deploy.sh                     # AWS deployment (sam build + sam deploy)
 ├── .env                          # API keys, optional AWS/S3 (not committed)
 ├── requirements.txt
 └── README.md
@@ -133,10 +133,7 @@ QBR Creator/
 - **app.api** → app.dependencies, parsers.ingestion_pipeline (upload), agent.run (ask), store.structured (documents), app.settings (report)
 - **parsers.ingestion_pipeline** → parsers.parse_document, store.structured, store.vector_store, app.settings
 - **agent** → agent.tools, store.structured, store.vector_store, store.s3_client, qbr_agent.pipeline (via tools)
-- **agents** → agent.run (facade)
-- **tools** → agent.tools (re-exports and wrappers)
-- **services** → qbr_agent.history_service, qbr_agent.reasoning_adapter
 - **workers** → parsers.ingestion_pipeline, agent.tools.generate_qbr_report
-- **models** → parsers.schemas, qbr_agent.models
-- **store** → app.settings (paths)
+- **store** → app.settings (paths); store.vector_store skips ChromaDB on Lambda (LAMBDA_TASK_ROOT guard)
 - **qbr_agent** → config/*, assets/*, optional store for snapshot/history
+- **aws/functions** → all of the above (copied by SAM Makefile build into each Lambda's artifact)

@@ -1,0 +1,26 @@
+# MBAILibsLayer — AI / LLM client libraries
+#
+# Estimated installed size: ~80 MB (well under the 250 MB layer limit).
+# boto3 / botocore are excluded — the Lambda runtime provides them.
+#
+# Size breakdown (approximate installed):
+#   openai              ~3 MB
+#   anthropic           ~3 MB
+#   langchain-core      ~5 MB
+#   langchain-openai    ~1 MB
+#   langchain-anthropic ~1 MB
+#   langgraph           ~3 MB
+#   httpx               ~5 MB  (openai / anthropic transport)
+#   httpcore            ~2 MB
+#   anyio               ~2 MB
+#   mcp                 ~3 MB
+#   typing-extensions   ~0.5 MB
+#   Total               ~29 MB ✓
+
+openai>=1.12.0
+anthropic>=0.18.0
+langchain-core>=0.3.0
+langchain-openai>=0.2.0
+langchain-anthropic>=0.2.0
+langgraph>=0.2.0
+mcp>=1.0.0

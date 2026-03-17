@@ -1,0 +1,15 @@
+# MBApiFunction — function-specific dependencies
+# Heavy deps (pandas, openai, anthropic, langchain) are provided by Lambda layers.
+# boto3 / botocore are excluded — the Python 3.13 Lambda runtime provides them.
+
+# ASGI adapter: translates API Gateway HTTP API v2 events into ASGI calls
+mangum>=0.17.0
+
+# FastAPI + ASGI server (uvicorn used only for local dev, not in Lambda)
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+
+# Core utilities
+pydantic>=2.5.0
+python-dotenv>=1.0.0
+requests>=2.31.0
