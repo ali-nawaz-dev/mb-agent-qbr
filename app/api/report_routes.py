@@ -1,6 +1,8 @@
-"""Report API: download deck, list reports, approve/deny/send (account manager review)."""
+"""Report API: download deck, insights, list reports, approve/deny/send (account manager review)."""
 from __future__ import annotations
 
+import json
+import os
 from pathlib import Path
 from typing import Optional
 
@@ -46,9 +48,9 @@ def _safe_segment(s: str) -> str:
 def download_deck(
     brand_id: str,
     quarter: str,
-    _: None = Depends(optional_api_key),
 ):
-    """Download the latest generated QBR PowerPoint for this brand and quarter."""
+    """Download the latest generated QBR PowerPoint for this brand and quarter.
+    No auth required — URL is safe to share and click directly in any browser."""
     bid = _safe_segment(brand_id)
     q = _safe_segment(quarter)
     if not bid or not q:
@@ -66,6 +68,67 @@ def download_deck(
         filename=path.name,
         headers={"Content-Disposition": f"attachment; filename=\"{path.name}\""},
     )
+
+
+@router.get("/deck/link/{brand_id}/{quarter}")
+def deck_download_link(
+    brand_id: str,
+    quarter: str,
+):
+    """Get a clickable download URL for the latest QBR PowerPoint deck.
+    Use this from GPT Actions instead of /download/deck — GPT cannot display
+    binary files directly but CAN display a link the user clicks to download."""
+    import os
+    bid = _safe_segment(brand_id)
+    q = _safe_segment(quarter)
+    if not bid or not q:
+        raise HTTPException(400, "Invalid brand_id or quarter")
+    pptx_dir = OUTPUTS_DIR / "pptx"
+    if not pptx_dir.exists():
+        raise HTTPException(404, "No reports generated yet")
+    candidates = list(pptx_dir.glob(f"{bid}_{q}_*.pptx"))
+    if not candidates:
+        raise HTTPException(404, f"No deck found for {brand_id} / {quarter}")
+    path = max(candidates, key=lambda p: p.stat().st_mtime)
+    public_url = os.environ.get("QBR_PUBLIC_URL", "").rstrip("/")
+    download_url = f"{public_url}/download/deck/{bid}/{q}" if public_url else f"/download/deck/{bid}/{q}"
+    return {
+        "brand_id": bid,
+        "quarter": q,
+        "filename": path.name,
+        "download_url": download_url,
+        "message": f"Click the link to download the QBR deck: {download_url}",
+    }
+
+
+@router.get("/insights/{brand_id}/{quarter}")
+def get_insights(brand_id: str, quarter: str):
+    """Return the insights log for a brand/quarter so the chat UI can render
+    insight cards and a metrics summary after report generation."""
+    bid = _safe_segment(brand_id)
+    q = _safe_segment(quarter)
+    if not bid or not q:
+        raise HTTPException(400, "Invalid brand_id or quarter")
+
+    insights_file = OUTPUTS_DIR / "insights_logs" / f"{bid}_{q}_insights.json"
+    if not insights_file.exists():
+        raise HTTPException(404, f"No insights found for {brand_id} / {quarter}")
+
+    try:
+        data = json.loads(insights_file.read_text())
+    except Exception as e:
+        raise HTTPException(500, f"Could not read insights: {e}")
+
+    insights = data.get("insights", data) if isinstance(data, dict) else data
+    public_url = os.environ.get("QBR_PUBLIC_URL", "").rstrip("/")
+    download_url = f"{public_url}/download/deck/{bid}/{q}" if public_url else f"/download/deck/{bid}/{q}"
+
+    return {
+        "brand_id": bid,
+        "quarter": q,
+        "download_url": download_url,
+        "insights": insights,
+    }
 
 
 def _report_review_unavailable():

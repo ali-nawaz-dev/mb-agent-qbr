@@ -36,7 +36,7 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 5. **Open the chat UI:** [http://localhost:8000](http://localhost:8000)
 
    - **Upload** a CSV or Excel file (e.g. `data/samples/BRAND123_2024Q4.csv`).
-   - Ask: *"Generate a QBR report for BRAND123 for 2024Q4"*.
+   - Ask: *"Generate a QBR report for BRAND123 for 2024Q4"* (or *"generate a report from this file"*).
    - Download the generated deck from the link in the reply.
 
 **API keys (optional for chat):** With no key, upload and document list still work; the agent needs a key to reply. See [Configuration](#configuration) below.

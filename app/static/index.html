@@ -232,16 +232,97 @@
     }
     .msg.user .file-badge { background: rgba(255,255,255,0.2); }
     .msg .content a.download-link {
-      display: inline-block;
-      margin-top: 6px;
-      padding: 6px 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      padding: 9px 16px;
       background: #0d0d0d;
       color: #fff;
-      border-radius: 6px;
+      border-radius: 8px;
       text-decoration: none;
-      font-size: 0.9em;
+      font-size: 14px;
+      font-weight: 500;
     }
     .msg .content a.download-link:hover { background: #333; }
+
+    /* Data preview table */
+    .data-preview {
+      margin-top: 10px;
+      border-radius: 8px;
+      overflow-x: auto;
+      border: 1px solid #e5e5e5;
+      font-size: 13px;
+    }
+    .data-preview table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .data-preview th {
+      background: #f5f5f5;
+      padding: 7px 12px;
+      text-align: left;
+      font-weight: 600;
+      color: #333;
+      border-bottom: 1px solid #e5e5e5;
+    }
+    .data-preview td {
+      padding: 6px 12px;
+      border-bottom: 1px solid #f0f0f0;
+      color: #333;
+    }
+    .data-preview tr:last-child td { border-bottom: none; }
+    .data-preview tr:hover td { background: #fafafa; }
+    .data-preview .preview-label {
+      padding: 8px 12px;
+      background: #f9f9f9;
+      font-size: 12px;
+      color: #888;
+      border-top: 1px solid #f0f0f0;
+    }
+
+    /* Insight cards */
+    .insights-wrap { margin-top: 12px; }
+    .insights-header {
+      font-size: 13px;
+      font-weight: 600;
+      color: #555;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .insight-card {
+      background: #f9f9f9;
+      border: 1px solid #e8e8e8;
+      border-left: 3px solid #0d0d0d;
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+      animation: step-reveal 0.3s ease-out both;
+    }
+    .insight-card.trend { border-left-color: #0066cc; }
+    .insight-card.milestone { border-left-color: #0a6b0a; }
+    .insight-card.anomaly { border-left-color: #cc6600; }
+    .insight-card.risk { border-left-color: #cc0000; }
+    .insight-card .ic-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #0d0d0d;
+      margin-bottom: 4px;
+    }
+    .insight-card .ic-type {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 10px;
+      background: #e8e8e8;
+      color: #555;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+    .insight-card .ic-text { font-size: 13px; color: #444; line-height: 1.5; }
     .send-to-client {
       margin-top: 14px;
       padding: 12px 14px;
@@ -572,24 +653,34 @@
     return html;
   }
 
+  function formatAnswer(answer) {
+    var escaped = escHtml(answer || '');
+    // Convert https URLs to links; deck URLs get a styled download button.
+    // NOTE: do NOT add a second pass for relative /download/deck/ paths — that
+    // would match the path already embedded inside href="..." and corrupt the HTML.
+    escaped = escaped.replace(/(https?:\/\/[^\s<>"]+)/g, function(url) {
+      if (url.indexOf('/download/deck/') !== -1) {
+        return '<a href="' + url + '" class="download-link" target="_blank" rel="noopener">\u2B07\uFE0F Download QBR Deck (.pptx)</a>';
+      }
+      return '<a href="' + url + '" target="_blank" rel="noopener">' + url + '</a>';
+    });
+    return escaped;
+  }
+
   function setContentWithSteps(el, answer, steps) {
     if (!el) return;
     var stepsHtml = buildStepsHtml(steps);
-    var answerEscaped = (answer || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    var answerLinked = answerEscaped
-      .replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
-      .replace(/(\/download\/deck\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+)/g, '<a href="$1" class="download-link">Download QBR deck</a>');
-    el.innerHTML = (stepsHtml ? stepsHtml + '<div class="agent-answer">' : '') + answerLinked + (stepsHtml ? '</div>' : '');
+    var answerHtml = formatAnswer(answer);
+    el.innerHTML = (stepsHtml ? stepsHtml + '<div class="agent-answer">' : '') + answerHtml + (stepsHtml ? '</div>' : '');
     maybeAppendSendToClient(el, answer, steps);
+    maybeLoadInsights(el, answer);
   }
 
   function setContent(el, content) {
     if (!el) return;
-    var escaped = (content || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    el.innerHTML = escaped
-      .replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
-      .replace(/(\/download\/deck\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+)/g, '<a href="$1" class="download-link">Download QBR deck</a>');
+    el.innerHTML = formatAnswer(content);
     maybeAppendSendToClient(el, content);
+    maybeLoadInsights(el, content);
   }
 
   function extractReportId(answer, steps) {
@@ -763,28 +854,110 @@
       });
   }
 
+  function buildPreviewTable(columns, rows, filename, rowCount) {
+    if (!rows || rows.length === 0) return '';
+    var cols = (columns && columns.length > 0) ? columns : ['Metric', 'Value'];
+    var html = '<div class="data-preview"><table><thead><tr>';
+    for (var c = 0; c < cols.length; c++) {
+      html += '<th>' + escHtml(String(cols[c])) + '</th>';
+    }
+    html += '</tr></thead><tbody>';
+    for (var i = 0; i < rows.length; i++) {
+      html += '<tr>';
+      var row = rows[i];
+      if (Array.isArray(row)) {
+        for (var j = 0; j < cols.length; j++) {
+          html += '<td>' + escHtml(String(row[j] !== undefined ? row[j] : '')) + '</td>';
+        }
+      } else {
+        // Legacy: object with metric/value keys
+        html += '<td>' + escHtml(String(row.metric || '')) + '</td><td>' + escHtml(String(row.value !== undefined ? row.value : '')) + '</td>';
+      }
+      html += '</tr>';
+    }
+    html += '</tbody></table>';
+    if (rowCount > rows.length) {
+      html += '<div class="preview-label">Showing first ' + rows.length + ' of ' + rowCount + ' rows from <strong>' + escHtml(filename) + '</strong></div>';
+    } else {
+      html += '<div class="preview-label">' + rowCount + ' row' + (rowCount !== 1 ? 's' : '') + ' from <strong>' + escHtml(filename) + '</strong></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function buildInsightCards(insights) {
+    if (!insights || insights.length === 0) return '';
+    var html = '<div class="insights-wrap"><div class="insights-header">Key Insights (' + insights.length + ')</div>';
+    for (var i = 0; i < insights.length; i++) {
+      var ins = insights[i];
+      var type = (ins.insight_type || 'insight').toLowerCase();
+      html += '<div class="insight-card ' + escHtml(type) + '" style="animation-delay:' + (i * 0.07) + 's">';
+      html += '<div class="ic-type">' + escHtml(type) + '</div>';
+      html += '<div class="ic-title">' + escHtml(ins.metric_name || ins.metric_id || '') + '</div>';
+      html += '<div class="ic-text">' + escHtml(ins.summary_text || '') + '</div>';
+      html += '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function escHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function renderDownloadButton(url) {
+    return '<a href="' + url + '" class="download-link" target="_blank" rel="noopener">\u2B07\uFE0F Download QBR Deck (.pptx)</a>';
+  }
+
+  function maybeLoadInsights(contentEl, answer) {
+    // Look for brand_id + quarter in the answer to auto-load insights
+    var m = (answer || '').match(/\/download\/deck\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)/);
+    if (!m) return;
+    var brandId = m[1], quarter = m[2];
+    fetch('/insights/' + encodeURIComponent(brandId) + '/' + encodeURIComponent(quarter))
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .then(function(data) {
+        if (!data) return;
+        var insHtml = buildInsightCards(data.insights);
+        var dlBtn = data.download_url ? renderDownloadButton(data.download_url) : '';
+        var extra = document.createElement('div');
+        extra.innerHTML = insHtml + dlBtn;
+        contentEl.appendChild(extra);
+        scrollChatToBottom();
+      })
+      .catch(function() {});
+  }
+
   function doUpload(file) {
     if (!file) return;
     var fileName = file.name || 'file';
-    appendUserMessage('Uploaded a file', fileName);
+    appendUserMessage('Uploading: ' + fileName, fileName);
     var placeholder = appendMessage('agent', '', true);
     var fd = new FormData();
     fd.append('file', file);
     fetch('/upload', { method: 'POST', body: fd })
       .then(function(res) { return res.text().then(function(text) { return { ok: res.ok, status: res.status, text: text }; }); })
       .then(function(r) {
+        clearThinkingInterval(placeholder);
         var data = {};
         try { if (r.text) data = JSON.parse(r.text); } catch (_) {}
         if (r.ok) {
           lastUpload = { filename: data.filename || fileName, brand_id: data.brand_id || null, quarter: data.quarter || null };
-          setContent(placeholder, 'File "' + (data.filename || fileName) + '" is indexed. You can ask about it or request a QBR report (e.g. "Generate a QBR for BRAND123 for 2024Q4").');
+          var msg = '<strong>' + escHtml(data.filename || fileName) + '</strong> uploaded and indexed.';
+          if (data.brand_id) msg += ' Brand: <strong>' + escHtml(data.brand_id) + '</strong>';
+          if (data.quarter)  msg += ' &nbsp;Quarter: <strong>' + escHtml(data.quarter) + '</strong>';
+          msg += '<br><small style="color:#888">Ask a question or say: "Generate a QBR report for ' + escHtml(data.brand_id || 'BRAND123') + ' for ' + escHtml(data.quarter || '2024Q4') + '"</small>';
+          // Show data preview table
+          var tableHtml = buildPreviewTable(data.preview_columns || [], data.preview || [], data.filename || fileName, data.row_count || 0);
+          placeholder.innerHTML = msg + tableHtml;
         } else {
           var errMsg = (data.detail && (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail))) || ('Server error ' + r.status);
-          setContent(placeholder, 'Upload failed: ' + errMsg);
+          placeholder.textContent = 'Upload failed: ' + errMsg;
         }
       })
       .catch(function(e) {
-        setContent(placeholder, 'Upload error: ' + (e && e.message || 'Network or server error.'));
+        clearThinkingInterval(placeholder);
+        if (placeholder) placeholder.textContent = 'Upload error: ' + (e && e.message || 'Network or server error.');
       })
       .finally(function() {
         if (fileInputTop) fileInputTop.value = '';

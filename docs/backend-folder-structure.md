@@ -36,8 +36,9 @@ QBR Creator/
 ├── store/                        # Persistence and external data
 │   ├── __init__.py
 │   ├── structured.py             # documents index (documents.json) + extracted docs (extracted/{id}.json); save_extracted, list_documents, get_extracted, get_metrics_for_brand_quarter
-│   ├── vector_store.py           # ChromaDB: add_document, search_documents (chunking, collection qbr_documents)
-│   ├── vector_db.py              # Architecture naming: re-exports add_document, search_documents
+│   ├── vector_store.py           # ChromaDB: add_document, search_documents; skips ChromaDB on Lambda (LAMBDA_TASK_ROOT guard)
+│   ├── report_state.py           # Report lifecycle state machine: draft → pending_review → approved → denied → sent
+│   ├── report_review.py          # Review store: list_pending_reports, approve/deny/send_report, send log
 │   └── s3_client.py              # list_folder(bucket, prefix), download_file(bucket, key, path)
 │
 ├── qbr_agent/                    # Seven-step QBR pipeline
@@ -54,32 +55,10 @@ QBR Creator/
 │   ├── insights_log.py          # Step 7: JSON/CSV insights log
 │   └── snapshot_store.py        # Save/load KPI snapshots (optional)
 │
-├── agents/                       # Agent layer (architecture naming); facade over agent/
-│   ├── __init__.py               # run_agent, run_agent_with_steps
-│   └── agent_brain.py            # run_agent(), run_agent_with_steps() → agent.run
-│
-├── tools/                        # Tools layer (architecture naming); wrappers over agent.tools
-│   ├── __init__.py               # Re-exports search_documents, analyze_metrics, generate_chart, generate_qbr_report, list_s3_folder, load_s3_folder
-│   ├── document_search.py       # search_documents
-│   ├── data_analysis.py         # analyze_growth, compare_quarters, detect_decline
-│   ├── chart_generator.py       # generate_chart
-│   └── qbr_report_generator.py  # generate_ppt_report, generate_pdf_report (PDF stub)
-│
-├── services/                     # Services layer (architecture naming)
-│   ├── __init__.py
-│   ├── analytics_service.py     # compare_quarters, detect_growth, detect_decline (facade over qbr_agent.history_service)
-│   └── insight_generator.py     # generate_insights (facade over qbr_agent.reasoning_adapter)
-│
-├── workers/                      # Worker entry points (architecture naming); for future Celery/SQS
+├── workers/                      # Worker entry points; SQS-ready for Lambda deployment
 │   ├── __init__.py
 │   ├── ingestion_worker.py      # run(path) → parsers.ingestion_pipeline.run_ingestion
 │   └── report_worker.py         # run(brand_id, quarter) → agent.tools.generate_qbr_report
-│
-├── models/                       # Models layer (architecture naming); re-exports
-│   ├── __init__.py
-│   ├── document_model.py        # ExtractedDocument (from parsers.schemas)
-│   ├── metric_model.py         # Brand, KPIRecord, MetricDefinition, Period (from qbr_agent.models)
-│   └── report_model.py         # DeckModel, SectionModel, SlideModel (from qbr_agent.models)
 │
 ├── config/                       # YAML/JSON configuration
 │   ├── field_mapping.yaml        # Raw → canonical field mapping for ingestion
@@ -91,35 +70,57 @@ QBR Creator/
 ├── assets/                       # Static assets for pipeline
 │   └── qbr_master_template.potx  # PowerPoint master (required for deck generation)
 │
-├── data_store/                   # Runtime data (created by app)
-│   ├── documents.json            # Index of ingested documents
-│   ├── extracted/                # {doc_id}.json per document
-│   └── chroma/                   # ChromaDB persistence (vector index)
-│
-├── uploads/                      # Uploaded files (created by app)
-│   ├── {doc_id}/                 # One folder per document, original file
-│   └── {brand_id}/{quarter}/     # Copies by brand/quarter for pipeline
-│
-├── outputs/                      # Pipeline outputs (created by pipeline)
-│   ├── pptx/                     # Generated .pptx decks
-│   ├── insights_logs/            # JSON and CSV insights logs
-│   └── snapshots/                # KPI snapshots per brand/quarter (optional)
+├── data/                         # All runtime + sample data (gitignored except samples/)
+│   ├── uploads/                  # Uploaded files (created by app)
+│   │   ├── {doc_id}/             # One folder per document, original file
+│   │   └── {brand_id}/{quarter}/ # Copies by brand/quarter for pipeline
+│   ├── store/                    # Structured store (created by app)
+│   │   ├── documents.json        # Index of ingested documents
+│   │   ├── extracted/            # {doc_id}.json per document
+│   │   └── chroma/               # ChromaDB persistence (vector index)
+│   ├── outputs/                  # Pipeline outputs (created by pipeline)
+│   │   ├── pptx/                 # Generated .pptx decks
+│   │   ├── insights_logs/        # JSON and CSV insights logs
+│   │   └── snapshots/            # KPI snapshots per brand/quarter
+│   └── samples/                  # Sample input files (committed to repo)
+│       └── BRAND123_2024Q4.csv
 │
 ├── dashboard/                    # Streamlit dashboard (optional)
 │   └── overview.py              # Template, ingestion, metrics, trends, execution
 │
+├── aws/                          # AWS cloud infrastructure (SAM / CloudFormation)
+│   ├── template.yaml             # SAM template: 4 Lambda functions, SQS queues, S3, EventBridge, IAM
+│   ├── samconfig.toml            # SAM deploy defaults (stack: mb-business-review, bucket: mb-business-review)
+│   ├── functions/
+│   │   ├── MBApiFunction/        # FastAPI → Mangum ASGI adapter (API Gateway trigger)
+│   │   ├── MBBrandSummaryIngestFunction/  # Ingestion pipeline (SQS trigger)
+│   │   ├── MBQBRReportFunction/  # Full QBR deck generation (SQS trigger)
+│   │   └── MBBatchSchedulerFunction/      # Quarterly batch trigger (EventBridge)
+│   │       (each: handler.py, requirements.txt, Makefile)
+│   └── layers/
+│       ├── data-processing/      # pandas, numpy, openpyxl, pdfplumber, python-pptx, pydantic
+│       └── ai-libs/              # openai, anthropic, langchain-*, langgraph, mcp
+│
 ├── docs/                         # Documentation
 │   ├── system-architecture.md    # Full system architecture diagram
-│   ├── database-schema.md       # Schema for index, extracted, ChromaDB, outputs
+│   ├── architecture-aws-lambda.md  # AWS Lambda production architecture reference
+│   ├── architecture-diagrams.md  # Production-grade Mermaid diagrams (C4, sequences)
+│   ├── database-schema.md        # Schema for index, extracted, ChromaDB, outputs
 │   ├── backend-folder-structure.md  # This file
 │   ├── agent-tool-definitions.md # Tool definitions (LangGraph / CrewAI ready)
-│   ├── workflow-seven-steps.md
-│   ├── architecture-diagrams.md
-│   └── ...
+│   ├── ingestion-flow.md         # Full end-to-end ingestion flow with Mermaid diagram
+│   ├── workflow-seven-steps.md   # Seven-step QBR pipeline breakdown
+│   ├── core-ai-task-and-layers.md  # Three-layer architecture (Input / AI / Output)
+│   ├── rule-based-vs-ai-layer.md # Decision framework: rule-based vs AI
+│   ├── dashboard-requirements.md # Streamlit dashboard spec
+│   ├── tech-specifications.md    # Stack, env vars, Python 3.13 rationale
+│   ├── gpt-store-and-claude-mcp-setup.md  # GPT Store + Claude MCP setup guide
+│   └── gpt-store-and-connectors.md        # HTTP connector guide (Zapier, n8n, Make)
 │
-├── sample_data/                  # Sample input (optional)
-│   └── BRAND123_2024Q4.csv
+├── tests/                        # Test suite
 │
+├── bootstrap.sh                  # Local dev setup (venv, deps, .env, runtime dirs)
+├── deploy.sh                     # AWS deployment (sam build + sam deploy)
 ├── .env                          # API keys, optional AWS/S3 (not committed)
 ├── requirements.txt
 └── README.md
@@ -133,10 +134,131 @@ QBR Creator/
 - **app.api** → app.dependencies, parsers.ingestion_pipeline (upload), agent.run (ask), store.structured (documents), app.settings (report)
 - **parsers.ingestion_pipeline** → parsers.parse_document, store.structured, store.vector_store, app.settings
 - **agent** → agent.tools, store.structured, store.vector_store, store.s3_client, qbr_agent.pipeline (via tools)
-- **agents** → agent.run (facade)
-- **tools** → agent.tools (re-exports and wrappers)
-- **services** → qbr_agent.history_service, qbr_agent.reasoning_adapter
 - **workers** → parsers.ingestion_pipeline, agent.tools.generate_qbr_report
-- **models** → parsers.schemas, qbr_agent.models
-- **store** → app.settings (paths)
+- **store** → app.settings (paths); store.vector_store skips ChromaDB on Lambda (LAMBDA_TASK_ROOT guard)
 - **qbr_agent** → config/*, assets/*, optional store for snapshot/history
+- **aws/functions** → all of the above (copied by SAM Makefile build into each Lambda's artifact)
+
+---
+
+## Lambda 250 MB size analysis
+
+AWS Lambda enforces a **250 MB unzipped limit** on the total deployment package (function code + all referenced layers combined at runtime). This section documents how each function stays within that limit.
+
+### Key exclusions
+
+Two packages from `requirements.txt` must **never** be included in any Lambda deployment artifact:
+
+| Package | Installed size | Reason excluded |
+|---|---|---|
+| `chromadb` | ~300–500 MB | Local-dev vector store only. `store/vector_store.py` detects `LAMBDA_TASK_ROOT` at import time and skips all ChromaDB calls. |
+| `streamlit` | ~100 MB | Local dashboard (`dashboard/overview.py`) only. Never used in any Lambda handler. |
+
+`boto3` / `botocore` are also excluded from all packages — the Python 3.13 Lambda runtime provides them (~90 MB saving per function).
+
+---
+
+### Lambda layers
+
+Dependencies are split into two shared layers so heavy packages are installed once and reused across functions.
+
+#### `MBDataProcessingLayer`  (`aws/layers/data-processing/`)
+
+| Package | Approx. installed size |
+|---|---|
+| numpy | ~30 MB |
+| pandas | ~20 MB |
+| openpyxl | ~5 MB |
+| pdfplumber + pdfminer.six | ~8 MB |
+| python-pptx + lxml | ~8 MB |
+| PyYAML | ~1 MB |
+| pydantic + pydantic-core | ~8 MB |
+| python-dotenv | ~0.5 MB |
+| requests + certifi | ~1 MB |
+| **Layer total** | **~82 MB** ✓ |
+
+#### `MBAILibsLayer`  (`aws/layers/ai-libs/`)
+
+| Package | Approx. installed size |
+|---|---|
+| openai | ~3 MB |
+| anthropic | ~3 MB |
+| langchain-core | ~5 MB |
+| langchain-openai | ~1 MB |
+| langchain-anthropic | ~1 MB |
+| langgraph | ~3 MB |
+| httpx + httpcore + anyio | ~7 MB |
+| mcp | ~3 MB |
+| typing-extensions | ~0.5 MB |
+| **Layer total** | **~27 MB** ✓ |
+
+---
+
+### Per-function breakdown
+
+Each function's total = own package (handler + source modules) + referenced layers.
+
+#### `MBBatchSchedulerFunction`
+
+| Component | Size |
+|---|---|
+| handler.py | < 1 KB |
+| Layers | none |
+| **Total** | **< 1 MB** ✓ |
+
+No source modules needed — only uses `boto3` (runtime-provided) to send SQS messages.
+
+---
+
+#### `MBApiFunction`
+
+| Component | Size |
+|---|---|
+| handler.py | < 1 KB |
+| Function deps: fastapi, mangum, uvicorn | ~20 MB |
+| Source modules: app/, agent/, parsers/, store/, workers/, qbr_agent/, config/ | ~5 MB |
+| `MBDataProcessingLayer` | ~82 MB |
+| `MBAILibsLayer` | ~27 MB |
+| **Total** | **~134 MB** ✓ |
+
+---
+
+#### `MBBrandSummaryIngestFunction`
+
+| Component | Size |
+|---|---|
+| handler.py | < 1 KB |
+| Function deps: python-dotenv, requests | ~1 MB |
+| Source modules: workers/, parsers/, store/, config/ | ~3 MB |
+| `MBDataProcessingLayer` | ~82 MB |
+| **Total** | **~86 MB** ✓ |
+
+Does not need `MBAILibsLayer` — ingestion is a pure data-processing step with no LLM calls.
+
+---
+
+#### `MBQBRReportFunction`
+
+| Component | Size |
+|---|---|
+| handler.py | < 1 KB |
+| Function deps: python-dotenv, requests | ~1 MB |
+| Source modules: workers/, qbr_agent/, parsers/, store/, agent/, config/, assets/ | ~8 MB |
+| `MBDataProcessingLayer` | ~82 MB |
+| `MBAILibsLayer` | ~27 MB |
+| **Total** | **~118 MB** ✓ |
+
+This is the heaviest function (runs the full 7-step pipeline including PPTX assembly and LLM reasoning) but remains well under the 250 MB limit because `chromadb`, `streamlit`, `boto3`, and `botocore` are all excluded.
+
+---
+
+### Summary table
+
+| Function | Layers used | Estimated total | Limit |
+|---|---|---|---|
+| `MBBatchSchedulerFunction` | none | < 1 MB | 250 MB ✓ |
+| `MBApiFunction` | data-processing + ai-libs | ~134 MB | 250 MB ✓ |
+| `MBBrandSummaryIngestFunction` | data-processing | ~86 MB | 250 MB ✓ |
+| `MBQBRReportFunction` | data-processing + ai-libs | ~118 MB | 250 MB ✓ |
+
+All four functions are safely within the 250 MB Lambda deployment limit.

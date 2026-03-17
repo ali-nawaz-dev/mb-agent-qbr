@@ -1,0 +1,8 @@
+# MBBrandSummaryIngestFunction — function-specific dependencies
+# Data processing libs (pandas, numpy, openpyxl, pdfplumber, python-pptx, pydantic)
+# are provided by the MBDataProcessingLayer Lambda layer.
+# boto3 / botocore are excluded — the Python 3.13 Lambda runtime provides them.
+
+# Core utilities used directly by ingestion_worker / ingestion_pipeline
+python-dotenv>=1.0.0
+requests>=2.31.0

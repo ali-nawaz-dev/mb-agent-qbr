@@ -1,0 +1,70 @@
+[build-system]
+requires = ["setuptools>=70", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "qbr-creator"
+version = "1.0.0"
+description = "AI-powered Business Analyst Agent that generates Quarterly Business Review PowerPoint decks"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Sheikh Ali" }]
+requires-python = ">=3.13"
+keywords = ["qbr", "ai", "langgraph", "fastapi", "powerpoint", "business-intelligence"]
+
+dependencies = [
+    "python-pptx>=0.6.23",
+    "pandas>=2.2.0",
+    "numpy>=1.26.0",
+    "pydantic>=2.5.0",
+    "PyYAML>=6.0.1",
+    "python-dotenv>=1.0.0",
+    "requests>=2.31.0",
+    "streamlit>=1.28.0",
+    "openai>=1.12.0",
+    "anthropic>=0.18.0",
+    "boto3>=1.34.0",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "langgraph>=0.2.0",
+    "langchain-core>=0.3.0",
+    "langchain-openai>=0.2.0",
+    "langchain-anthropic>=0.2.0",
+    "chromadb>=0.5.0",
+    "openpyxl>=3.1.0",
+    "pdfplumber>=0.11.0",
+    "mcp>=1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "httpx>=0.27.0",
+    "ruff>=0.4.0",
+]
+
+[project.scripts]
+qbr-ingest = "workers.ingestion_worker:_cli"
+
+[project.urls]
+Repository = "https://github.com/sheikh-ali/qbr-creator"
+
+# ── Tool config ───────────────────────────────────────────────────────────────
+
+[tool.setuptools.packages.find]
+where = ["."]
+exclude = ["tests*", "*.egg-info"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+timeout = 60

@@ -19,23 +19,13 @@ def resolve_master_template_path() -> str:
     bucket = (os.environ.get("TEMPLATE_S3_BUCKET") or "").strip()
     key = (os.environ.get("TEMPLATE_S3_KEY") or "").strip()
     if bucket and key:
-        try:
-            from store.s3_client import download_file
-            suffix = Path(key).suffix or ".potx"
-            fd, path = tempfile.mkstemp(suffix=suffix)
-            try:
-                import os as os_mod
-                os_mod.close(fd)
-                if download_file(bucket, key, Path(path)):
-                    return path
-            except Exception:
-                try:
-                    Path(path).unlink(missing_ok=True)
-                except Exception:
-                    pass
-            # Fall through to local
-        except Exception:
-            pass
+        from store.s3_client import download_file
+        import os as os_mod
+        suffix = Path(key).suffix or ".potx"
+        fd, path = tempfile.mkstemp(suffix=suffix)
+        os_mod.close(fd)
+        download_file(bucket, key, Path(path))  # raises on failure — no silent fallback
+        return path
     return str(DEFAULT_LOCAL)
 
 

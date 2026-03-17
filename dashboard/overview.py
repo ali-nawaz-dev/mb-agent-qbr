@@ -28,7 +28,7 @@ except ImportError:
 # Project root: parent of dashboard/
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CONFIG_DIR = PROJECT_ROOT / "config"
-OUTPUTS_DIR = PROJECT_ROOT / "outputs"
+OUTPUTS_DIR = PROJECT_ROOT / "data" / "outputs"
 ASSETS_DIR = PROJECT_ROOT / "assets"
 MASTER_FILENAME = "qbr_master_template.potx"
 MASTER_PATH = ASSETS_DIR / MASTER_FILENAME

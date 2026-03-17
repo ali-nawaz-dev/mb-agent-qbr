@@ -1,0 +1,4 @@
+# MBBatchSchedulerFunction — function-specific dependencies
+# This function only calls SQS via boto3 — no heavy libs needed.
+# boto3 / botocore are excluded — the Python 3.13 Lambda runtime provides them.
+# No additional packages required.

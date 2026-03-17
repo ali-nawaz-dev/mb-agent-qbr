@@ -1,0 +1,319 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: MB Business Review - QBR Creator (SAM template)
+
+# ─── Parameters ───────────────────────────────────────────────────────────────
+Parameters:
+  Stage:
+    Type: String
+    Default: prod
+    AllowedValues: [dev, prod]
+    Description: Deployment stage
+
+  OpenAIApiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: OpenAI API key for LLM reasoning
+
+  AnthropicApiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Anthropic API key for Claude reasoning
+
+  QBRAgentModel:
+    Type: String
+    Default: openai
+    AllowedValues: [openai, anthropic, bedrock]
+    Description: LLM provider for the QBR reasoning step
+
+# ─── Globals ──────────────────────────────────────────────────────────────────
+Globals:
+  Function:
+    Runtime: python3.13
+    Architectures: [x86_64]
+    Environment:
+      Variables:
+        STAGE: !Ref Stage
+        S3_BUCKET: mb-business-review
+        SQS_INGEST_QUEUE_URL: !Ref MBIngestJobsQueue
+        SQS_REPORT_QUEUE_URL: !Ref MBReportJobsQueue
+        OPENAI_API_KEY: !Ref OpenAIApiKey
+        ANTHROPIC_API_KEY: !Ref AnthropicApiKey
+        QBR_AGENT_MODEL: !Ref QBRAgentModel
+        # Signals Lambda context to skip local-only deps (e.g. ChromaDB)
+        LAMBDA_TASK_ROOT: /var/task
+
+# ─── Resources ────────────────────────────────────────────────────────────────
+Resources:
+
+  # ── S3 Bucket ───────────────────────────────────────────────────────────────
+  # Single bucket for all QBR artifacts; organised by prefix:
+  #   decks/{brand_id}/{quarter}/          – generated PPTX files
+  #   insights/{brand_id}/{quarter}/        – JSON + CSV insight logs
+  #   snapshots/{brand_id}/{quarter}.json  – KPI snapshots for QoQ trend views
+  #   templates/                            – master POTX template
+  #   uploads/{doc_id}/                     – raw uploaded files
+  MBBusinessReviewBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: mb-business-review
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortIncompleteMultipartUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  # ── SQS — Ingest Jobs ────────────────────────────────────────────────────────
+  # Drives MBBrandSummaryIngestFunction.
+  # Visibility timeout is 60 s longer than the function timeout (300 s).
+  MBIngestJobsDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: mb-business-review-ingest-jobs-dlq
+      MessageRetentionPeriod: 1209600  # 14 days
+
+  MBIngestJobsQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: mb-business-review-ingest-jobs
+      VisibilityTimeout: 360
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt MBIngestJobsDLQ.Arn
+        maxReceiveCount: 3
+
+  # ── SQS — Report Jobs ────────────────────────────────────────────────────────
+  # Drives MBQBRReportFunction.
+  # Visibility timeout is 60 s longer than the function timeout (600 s).
+  MBReportJobsDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: mb-business-review-report-jobs-dlq
+      MessageRetentionPeriod: 1209600  # 14 days
+
+  MBReportJobsQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: mb-business-review-report-jobs
+      VisibilityTimeout: 660
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt MBReportJobsDLQ.Arn
+        maxReceiveCount: 3
+
+  # ── Lambda Layers ────────────────────────────────────────────────────────────
+  # Layer 1: heavy data-processing libraries.
+  # Estimated unzipped size: ~150 MB (pandas + numpy + pptx + pdf tools + pydantic).
+  # boto3 / botocore are excluded — the Lambda runtime already provides them.
+  MBDataProcessingLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub "mb-data-processing-${Stage}"
+      Description: "pandas, numpy, openpyxl, pdfplumber, python-pptx, PyYAML, pydantic, python-dotenv, requests"
+      ContentUri: layers/data-processing/
+      CompatibleRuntimes: [python3.13]
+      RetentionPolicy: Delete
+    Metadata:
+      BuildMethod: python3.13
+
+  # Layer 2: AI / LLM client libraries.
+  # Estimated unzipped size: ~80 MB (openai + anthropic + langchain suite + langgraph).
+  MBAILibsLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub "mb-ai-libs-${Stage}"
+      Description: "openai, anthropic, langchain-core, langchain-openai, langchain-anthropic, langgraph, mcp"
+      ContentUri: layers/ai-libs/
+      CompatibleRuntimes: [python3.13]
+      RetentionPolicy: Delete
+    Metadata:
+      BuildMethod: python3.13
+
+  # ── MBApiFunction ─────────────────────────────────────────────────────────────
+  # Wraps the FastAPI app via Mangum (ASGI adapter).
+  # Accepts HTTP requests from API Gateway, validates input, and enqueues jobs
+  # to the appropriate SQS queue.
+  # Estimated package size: handler + source (~5 MB) — well under 250 MB.
+  MBApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "MBApiFunction-${Stage}"
+      Description: HTTP API handler — wraps FastAPI app via Mangum ASGI adapter
+      CodeUri: functions/MBApiFunction/
+      Handler: handler.lambda_handler
+      MemorySize: 512
+      Timeout: 30
+      Layers:
+        - !Ref MBDataProcessingLayer
+        - !Ref MBAILibsLayer
+      Policies:
+        - S3ReadPolicy:
+            BucketName: mb-business-review
+        - S3WritePolicy:
+            BucketName: mb-business-review
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt MBIngestJobsQueue.QueueName
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt MBReportJobsQueue.QueueName
+      Events:
+        HttpApiProxy:
+          Type: HttpApi
+          Properties:
+            Path: /{proxy+}
+            Method: ANY
+        HttpApiRoot:
+          Type: HttpApi
+          Properties:
+            Path: /
+            Method: ANY
+    Metadata:
+      BuildMethod: makefile
+
+  # ── MBBrandSummaryIngestFunction ──────────────────────────────────────────────
+  # Processes brand summary ingest jobs from SQS.
+  # Downloads files from S3 (or uses pre-uploaded paths), parses them through
+  # parsers/ingestion_pipeline.py, and writes structured + snapshot stores.
+  # Estimated package size: source (~5 MB) + MBDataProcessingLayer (~150 MB)
+  #   = ~155 MB — under 250 MB.
+  MBBrandSummaryIngestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "MBBrandSummaryIngestFunction-${Stage}"
+      Description: SQS consumer — parses brand data files and persists KPI records + snapshots
+      CodeUri: functions/MBBrandSummaryIngestFunction/
+      Handler: handler.lambda_handler
+      MemorySize: 1024
+      Timeout: 300
+      Layers:
+        - !Ref MBDataProcessingLayer
+      Policies:
+        - S3ReadPolicy:
+            BucketName: mb-business-review
+        - S3WritePolicy:
+            BucketName: mb-business-review
+        - SQSPollerPolicy:
+            QueueName: !GetAtt MBIngestJobsQueue.QueueName
+      Events:
+        SQSTrigger:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt MBIngestJobsQueue.Arn
+            BatchSize: 1
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+    Metadata:
+      BuildMethod: makefile
+
+  # ── MBQBRReportFunction ───────────────────────────────────────────────────────
+  # Processes QBR report generation jobs from SQS.
+  # Runs the full 7-step qbr_agent pipeline: fetch data → trends → insights →
+  # deck assembly → upload artifacts to S3.
+  # High memory (3 GB) and long timeout (10 min) for PPTX generation.
+  # Estimated package size: source (~10 MB) + MBDataProcessingLayer (~150 MB)
+  #   + MBAILibsLayer (~80 MB) = ~240 MB — under 250 MB.
+  MBQBRReportFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "MBQBRReportFunction-${Stage}"
+      Description: SQS consumer — runs full QBR pipeline and uploads PPTX + insights to S3
+      CodeUri: functions/MBQBRReportFunction/
+      Handler: handler.lambda_handler
+      MemorySize: 3008
+      Timeout: 600
+      Layers:
+        - !Ref MBDataProcessingLayer
+        - !Ref MBAILibsLayer
+      Policies:
+        - S3ReadPolicy:
+            BucketName: mb-business-review
+        - S3WritePolicy:
+            BucketName: mb-business-review
+        - SQSPollerPolicy:
+            QueueName: !GetAtt MBReportJobsQueue.QueueName
+      Events:
+        SQSTrigger:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt MBReportJobsQueue.Arn
+            BatchSize: 1
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+    Metadata:
+      BuildMethod: makefile
+
+  # ── MBBatchSchedulerFunction ──────────────────────────────────────────────────
+  # Triggered by EventBridge on a quarterly schedule (5th day after quarter end).
+  # Queries active brands and enqueues one report job per brand to SQS.
+  # Estimated package size: handler (~1 KB) — well under 250 MB.
+  MBBatchSchedulerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "MBBatchSchedulerFunction-${Stage}"
+      Description: EventBridge scheduler — enqueues quarterly QBR generation for all active brands
+      CodeUri: functions/MBBatchSchedulerFunction/
+      Handler: handler.lambda_handler
+      MemorySize: 256
+      Timeout: 60
+      Policies:
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt MBReportJobsQueue.QueueName
+      Events:
+        QuarterlySchedule:
+          Type: Schedule
+          Properties:
+            # 06:00 UTC on the 5th day of Jan / Apr / Jul / Oct (5 days after each quarter end)
+            Schedule: "cron(0 6 5 1,4,7,10 ? *)"
+            Description: Quarterly QBR batch generation trigger
+            Enabled: true
+    Metadata:
+      BuildMethod: makefile
+
+# ─── Outputs ──────────────────────────────────────────────────────────────────
+Outputs:
+  ApiUrl:
+    Description: API Gateway HTTP endpoint
+    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+    Export:
+      Name: !Sub "${AWS::StackName}-ApiUrl"
+
+  S3BucketName:
+    Description: S3 bucket for all QBR artifacts
+    Value: !Ref MBBusinessReviewBucket
+    Export:
+      Name: !Sub "${AWS::StackName}-S3Bucket"
+
+  MBIngestJobsQueueUrl:
+    Description: SQS URL for ingest jobs
+    Value: !Ref MBIngestJobsQueue
+    Export:
+      Name: !Sub "${AWS::StackName}-IngestQueueUrl"
+
+  MBReportJobsQueueUrl:
+    Description: SQS URL for report generation jobs
+    Value: !Ref MBReportJobsQueue
+    Export:
+      Name: !Sub "${AWS::StackName}-ReportQueueUrl"
+
+  MBApiFunction:
+    Description: MBApiFunction ARN
+    Value: !GetAtt MBApiFunction.Arn
+
+  MBBrandSummaryIngestFunction:
+    Description: MBBrandSummaryIngestFunction ARN
+    Value: !GetAtt MBBrandSummaryIngestFunction.Arn
+
+  MBQBRReportFunction:
+    Description: MBQBRReportFunction ARN
+    Value: !GetAtt MBQBRReportFunction.Arn
+
+  MBBatchSchedulerFunction:
+    Description: MBBatchSchedulerFunction ARN
+    Value: !GetAtt MBBatchSchedulerFunction.Arn

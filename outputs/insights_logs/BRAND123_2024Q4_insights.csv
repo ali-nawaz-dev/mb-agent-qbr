@@ -1,4 +1,0 @@
-brand_id,quarter,metric_id,metric_name,insight_type,summary_text,data_quality_issues,slide_id,slide_title,section_name,visual_id,llm_prompt_id,llm_model_version
-BRAND123,2024Q4,total_revenue,Total Revenue,milestone,"Total revenue reached a new high of $150,000, marking a significant 15.4% increase QoQ, which indicates strong market demand and effective sales strategies.",[],,,,,step3_reasoning,gpt-4o-mini
-BRAND123,2024Q4,total_revenue_callout,Total Revenue Callout,anomaly,"The notable increase of 30.0% in total revenue is an exceptional performance indicator, showcasing the brand's ability to capitalize on market opportunities.",[],,,,,step3_reasoning,gpt-4o-mini
-BRAND123,2024Q4,total_spend,Total Spend,milestone,"Total spend reached a new high of $50,000, with an 11.1% increase QoQ, reflecting the brand's commitment to investing in growth and marketing initiatives.",[],,,,,step3_reasoning,gpt-4o-mini

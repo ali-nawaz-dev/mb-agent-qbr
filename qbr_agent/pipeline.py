@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import List, Optional
 
-from . import deck_assembler, history_service, ingest, insights_log, snapshot_store, trend_views
+from . import deck_assembler, history_service, insights_log, snapshot_store, trend_views
 from .models import (
     Brand,
     DataQualityIssue,
@@ -24,23 +24,56 @@ from .models import (
 )
 
 
+_BASE_DIR = Path(__file__).resolve().parents[1]
+_SNAPSHOT_DIR = _BASE_DIR / "data" / "outputs" / "snapshots"
+_FIELD_MAPPING = _BASE_DIR / "config" / "field_mapping.yaml"
+
+
 def _load_ai_config(base_dir: Path) -> dict:
     """Load AI config (environment, reasoning model)."""
     import yaml
     path = base_dir / "config" / "ai_config.yaml"
     if not path.exists():
-        return {"environment": "dev", "reasoning_model": {}}
+        return {"environment": "production", "reasoning_model": {}}
     with path.open("r", encoding="utf-8") as f:
         return yaml.safe_load(f) or {}
 
 
 # --- Step 1: Data ingestion & normalization (no AI) ---
-def step1_ingest(input_path: Path, field_mapping_path: Path):
-    """Field mapping, schema normalization, deduplication, type casting."""
-    return ingest.ingest_quarterly_file(
-        input_path=input_path,
-        field_mapping_path=field_mapping_path,
-    )
+def step1_ingest(
+    brand_id: str,
+    quarter: str,
+    snapshot_dir: Optional[Path] = None,
+) -> tuple:
+    """
+    Load KPI records from the ingestion snapshot for brand_id/quarter.
+
+    The snapshot is written by parsers.ingestion_pipeline.run_ingestion()
+    during file upload or S3 ingest — Step 1 never reads raw files.
+
+    Returns (kpi_records, metric_definitions, dq_issues).
+    Raises RuntimeError if no snapshot exists for this brand/quarter.
+    """
+    snap_dir = snapshot_dir or _SNAPSHOT_DIR
+    snap = snapshot_store.load_snapshot(brand_id, quarter, snap_dir)
+    if snap is None:
+        raise RuntimeError(
+            f"No ingestion snapshot found for brand={brand_id!r} quarter={quarter!r}. "
+            f"Ingest the data first via POST /upload or POST /ingest/s3."
+        )
+    kpi_records = snapshot_store.snapshot_to_kpi_records(snap)
+    if not kpi_records:
+        raise RuntimeError(
+            f"Snapshot for {brand_id}/{quarter} exists but contains no KPI records. "
+            "Re-ingest the source file."
+        )
+    # Rebuild minimal metric definitions from records
+    seen: dict = {}
+    for r in kpi_records:
+        if r.metric_id not in seen:
+            from .models import MetricDefinition
+            seen[r.metric_id] = MetricDefinition(metric_id=r.metric_id, name=r.metric_id)
+    return kpi_records, list(seen.values()), []
 
 
 # --- Step 2: Data quality checks (light AI) ---
@@ -73,7 +106,7 @@ def step3_metric_selection_and_insights(
 ) -> List[Insight]:
     """
     LLM selects 5–7 impactful metrics and produces 'why it matters' per metric.
-    Uses reasoning_adapter (OpenAI, Anthropic, or Bedrock per config). In dev with no API key, uses template fallback.
+    Uses reasoning_adapter (OpenAI, Anthropic, or Bedrock per config). Raises if no API key is set.
     """
     try:
         from . import reasoning_adapter
@@ -166,22 +199,18 @@ def step7_insights_log(
 
 def run_pipeline(config: GenerationConfig) -> None:
     """Execute the seven-step workflow. See docs/workflow-seven-steps.md."""
-    base_dir = Path(__file__).resolve().parents[1]
-    field_mapping_path = base_dir / "config" / "field_mapping.yaml"
+    base_dir = _BASE_DIR
     ai_config = _load_ai_config(base_dir)
 
-    input_path = Path(config.input_path)
-    # Support "select from folder": if path is a dir, pick latest CSV/JSON/Excel
-    if input_path.is_dir():
-        candidates = list(input_path.glob("*.csv")) + list(input_path.glob("*.json")) + list(input_path.glob("*.xlsx"))
-        if not candidates:
-            raise SystemExit(f"No CSV/JSON/Excel found in folder: {input_path}")
-        input_path = max(candidates, key=lambda p: p.stat().st_mtime)
-
-    # Step 1 — Data ingestion & normalization (no AI)
-    kpis, metric_defs, dq_issues = step1_ingest(input_path, field_mapping_path)
+    # Step 1 — Load KPI records from snapshot (written during ingest)
+    snapshot_dir_path = Path(config.snapshot_dir) if config.snapshot_dir else _SNAPSHOT_DIR
+    kpis, metric_defs, dq_issues = step1_ingest(
+        brand_id=config.brand_id,
+        quarter=config.quarter,
+        snapshot_dir=snapshot_dir_path,
+    )
     if not kpis:
-        raise SystemExit("No KPI records ingested; cannot generate QBR.")
+        raise RuntimeError("No KPI records in snapshot; re-ingest the data first.")
 
     brand_id = kpis[0].brand_id
     brand = Brand(brand_id=brand_id, name=brand_id)
@@ -191,7 +220,6 @@ def run_pipeline(config: GenerationConfig) -> None:
     dq_issues = step2_data_quality_interpretation(dq_issues, brand_id, config.quarter, ai_config)
 
     # Step 4 (engineering part) — historical + trend computation
-    snapshot_dir_path = Path(config.snapshot_dir) if config.snapshot_dir else None
     trends, trend_views_list = step4_trend_analysis(
         kpis,
         snapshot_dir_path,
@@ -308,10 +336,6 @@ def run_pipeline(config: GenerationConfig) -> None:
         log_dir / f"{brand_id}_{config.quarter}_insights.json",
         log_dir / f"{brand_id}_{config.quarter}_insights.csv",
     )
-
-    if config.snapshot_dir and snapshot_dir_path:
-        snapshot_store.save_snapshot(brand_id, config.quarter, kpis, snapshot_dir_path)
-        print(f"Saved KPI snapshot for {brand_id} {config.quarter}")
 
     print(f"Wrote deck to {pptx_path}")
     print(f"Wrote insights log to {log_dir}")

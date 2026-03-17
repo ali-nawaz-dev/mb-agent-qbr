@@ -68,13 +68,15 @@ def _bind_tools(llm):
     @tool
     def run_qbr_report(brand_id: str, quarter: str, input_path: str = "", output_dir: str = "") -> str:
         """Generate a full QBR PowerPoint report for a brand and quarter. Use after data is uploaded or metrics are available."""
+        import os
         out = generate_qbr_report(brand_id=brand_id, quarter=quarter, input_path=input_path, output_dir=output_dir)
         if out.get("error"):
             return f"Error: {out['error']}"
-        download_path = f"/download/deck/{brand_id}/{quarter}"
-        msg = f"Report generated. Download: {download_path}"
+        public_url = os.environ.get("QBR_PUBLIC_URL", "").rstrip("/")
+        download_url = f"{public_url}/download/deck/{brand_id}/{quarter}" if public_url else f"/download/deck/{brand_id}/{quarter}"
+        msg = f"Report generated successfully. Click to download your QBR deck:\n{download_url}"
         if out.get("report_id"):
-            msg += f". Report ID: {out['report_id']}"
+            msg += f"\nReport ID: {out['report_id']}"
         return msg
 
     @tool

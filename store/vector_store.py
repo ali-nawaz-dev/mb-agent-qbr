@@ -1,6 +1,14 @@
-"""Vector store for semantic search over documents (ChromaDB)."""
+"""Vector store for semantic search over documents (ChromaDB).
+
+ChromaDB is a local-dev-only dependency (~300-500 MB installed).
+In Lambda environments (detected via LAMBDA_TASK_ROOT), all ChromaDB
+calls are silently skipped so the package does not need to be bundled
+in the deployment artifact.  All public functions degrade gracefully to
+no-ops / empty results when ChromaDB is unavailable.
+"""
 from __future__ import annotations
 
+import os
 from typing import List, Optional
 
 from app.settings import VECTOR_DB_DIR
@@ -9,8 +17,15 @@ COLLECTION_NAME = "qbr_documents"
 CHUNK_SIZE = 500
 CHUNK_OVERLAP = 50
 
+# True when running inside AWS Lambda (LAMBDA_TASK_ROOT is set by the runtime).
+# When True, skip all ChromaDB operations — the package is not in the Lambda
+# deployment package, and semantic search is not required for pipeline execution.
+_IS_LAMBDA = bool(os.environ.get("LAMBDA_TASK_ROOT"))
+
 
 def _get_client():
+    if _IS_LAMBDA:
+        return None
     try:
         import chromadb
         return chromadb.PersistentClient(path=str(VECTOR_DB_DIR))

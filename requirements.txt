@@ -20,4 +20,6 @@ langchain-anthropic>=0.2.0
 chromadb>=0.5.0
 openpyxl>=3.1.0
 pdfplumber>=0.11.0
+# MCP (Model Context Protocol) – Claude Desktop stdio + remote SSE transports
+mcp>=1.0.0
 
