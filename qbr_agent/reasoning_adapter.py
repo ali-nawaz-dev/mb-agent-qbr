@@ -169,43 +169,6 @@ def _find_supporting_values(metric_id: str, trend_views: List[Any]) -> Dict[str,
     return {}
 
 
-def _dev_fallback_insights(
-    brand: Brand,
-    quarter: str,
-    metric_name_map: Dict[str, str],
-    trend_views: List[Any],
-) -> List[Insight]:
-    """When no API key is set in dev, produce simple insights from trend data so pipeline runs."""
-    insights: List[Insight] = []
-    for tv in (trend_views or [])[:7]:
-        d = tv if isinstance(tv, dict) else (tv.model_dump() if hasattr(tv, "model_dump") else {})
-        metric_id = d.get("metric_id", "")
-        metric_name = d.get("metric_name") or metric_name_map.get(metric_id, metric_id)
-        qoq = d.get("qoq_change")
-        series = d.get("series") or []
-        last_val = series[-1].get("value") if series else None
-        last_period = series[-1].get("period", "") if series else ""
-        if qoq is not None and abs(qoq) >= 0.05:
-            direction = "increased" if qoq > 0 else "decreased"
-            summary = f"{metric_name} {direction} by {qoq:.1%} in {quarter} for {brand.name}."
-        else:
-            summary = f"{metric_name} for {brand.name} in {quarter}: latest value {last_val} ({last_period})."
-        insights.append(
-            Insight(
-                brand_id=brand.brand_id,
-                quarter=quarter,
-                metric_id=metric_id,
-                metric_name=metric_name,
-                insight_type=InsightType.TREND,
-                summary_text=summary,
-                supporting_values=_find_supporting_values(metric_id, trend_views),
-                llm_prompt_id="dev_fallback",
-                llm_model_version="none",
-            )
-        )
-    return insights
-
-
 def select_metrics_and_generate_insights(
     brand: Brand,
     quarter: str,
@@ -217,42 +180,37 @@ def select_metrics_and_generate_insights(
     """
     Use the configured reasoning model to select 5–7 impactful metrics and produce
     'why it matters' per metric. Supports OpenAI, Anthropic, Bedrock.
-    In dev with no API key set, falls back to simple template insights so pipeline runs.
+    Raises RuntimeError if the required API key is not set — no template simulation fallback.
     """
-    env = (ai_config.get("environment") or "dev").lower()
+    env = (ai_config.get("environment") or "production").lower()
     models_cfg = ai_config.get("reasoning_model") or {}
-    model_cfg = models_cfg.get(env) or models_cfg.get("dev") or {}
+    model_cfg = models_cfg.get(env) or models_cfg.get("production") or {}
     provider = (model_cfg.get("provider") or "openai").lower()
     model_id = model_cfg.get("model_id") or "gpt-4o-mini"
 
     prompt = _build_prompt(brand, quarter, trend_views)
 
-    # Dev fallback: no API key -> use template insights
-    if env == "dev":
-        api_key_openai = os.environ.get("OPENAI_API_KEY", "").strip()
-        api_key_anthropic = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-        if provider == "bedrock":
-            # Bedrock uses IAM; no key to check
-            pass
-        elif not api_key_openai and not api_key_anthropic:
-            return _dev_fallback_insights(brand, quarter, metric_name_map, trend_views)
-
     response_text: str
     if provider == "openai":
         api_key = os.environ.get("OPENAI_API_KEY", "").strip()
         if not api_key:
-            raise RuntimeError("OPENAI_API_KEY not set. Set it or use dev fallback (environment: dev with no key).")
+            raise RuntimeError(
+                "OPENAI_API_KEY is not set. Set it in your .env file or environment variables. "
+                "No simulation fallback — real AI responses are required."
+            )
         response_text = _call_openai(prompt, model_id, api_key)
     elif provider == "anthropic":
         api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
         if not api_key:
-            raise RuntimeError("ANTHROPIC_API_KEY not set.")
+            raise RuntimeError(
+                "ANTHROPIC_API_KEY is not set. Set it in your .env file or environment variables."
+            )
         response_text = _call_anthropic(prompt, model_id, api_key)
     elif provider == "bedrock":
         region = (model_cfg.get("aws_region") or ai_config.get("aws_region") or os.environ.get("AWS_REGION") or "us-east-1")
         response_text = _call_bedrock(prompt, model_id, region)
     else:
-        raise ValueError(f"Unknown provider: {provider}. Use openai, anthropic, or bedrock.")
+        raise ValueError(f"Unknown provider: {provider!r}. Use 'openai', 'anthropic', or 'bedrock'.")
 
     items = _parse_json_response(response_text)
     insights: List[Insight] = []
@@ -278,5 +236,8 @@ def select_metrics_and_generate_insights(
             )
         )
     if not insights:
-        return _dev_fallback_insights(brand, quarter, metric_name_map, trend_views)
+        raise RuntimeError(
+            f"AI reasoning returned no usable insights for {brand.brand_id}/{quarter}. "
+            "Check the prompt, model config, and that data was ingested correctly."
+        )
     return insights

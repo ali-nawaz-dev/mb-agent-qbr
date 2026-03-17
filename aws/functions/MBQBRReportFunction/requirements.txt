@@ -1,0 +1,9 @@
+# MBQBRReportFunction — function-specific dependencies
+# Data processing libs and AI client libs are provided by Lambda layers:
+#   MBDataProcessingLayer  →  pandas, numpy, openpyxl, pdfplumber, python-pptx, pydantic
+#   MBAILibsLayer          →  openai, anthropic, langchain-*, langgraph, mcp
+# boto3 / botocore are excluded — the Python 3.13 Lambda runtime provides them.
+
+# Core utilities used directly by qbr_agent and report_worker
+python-dotenv>=1.0.0
+requests>=2.31.0

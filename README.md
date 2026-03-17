@@ -28,7 +28,7 @@ PYTHONPATH=. .venv/bin/uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 4. **Open the chat UI:** [http://localhost:8000](http://localhost:8000)
 
-   - **Upload** a CSV or Excel file (e.g. `sample_data/BRAND123_2024Q4.csv`).
+   - **Upload** a CSV or Excel file (e.g. `data/samples/BRAND123_2024Q4.csv`).
    - Ask: *"Generate a QBR report for BRAND123 for 2024Q4"* (or *"generate a report from this file"*).
    - Download the generated deck from the link in the reply.
 
@@ -107,7 +107,7 @@ The agent uses **LangGraph** and tools: `search_docs`, `get_metrics`, `chart_sum
 
 ## Data inputs
 
-For each report you need quarterly data (e.g. CSV/Excel) with brand identifier, period (e.g. month/quarter), and metric values. The pipeline normalizes this via `config/field_mapping.yaml`. Sample: `sample_data/BRAND123_2024Q4.csv`. You can upload via the UI, use S3 (agent tools), or point the CLI at a file.
+For each report you need quarterly data (e.g. CSV/Excel) with brand identifier, period (e.g. month/quarter), and metric values. The pipeline normalizes this via `config/field_mapping.yaml`. Sample: `data/samples/BRAND123_2024Q4.csv`. You can upload via the UI, use S3 (agent tools), or point the CLI at a file.
 
 ---
 
@@ -119,7 +119,7 @@ For each report you need quarterly data (e.g. CSV/Excel) with brand identifier, 
 .venv/bin/python -m qbr_agent.main \
   --brand-id BRAND123 \
   --quarter 2024Q4 \
-  --input sample_data/BRAND123_2024Q4.csv \
+  --input data/samples/BRAND123_2024Q4.csv \
   --output-dir outputs \
   --snapshot-dir outputs/snapshots \
   --history-horizon 4

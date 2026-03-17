@@ -149,48 +149,43 @@ def load_s3_folder(bucket: str, prefix: str = "") -> Dict[str, Any]:
     Load all CSV/Excel files from an S3 folder: download, parse, index for search and QBR reports.
     After this, you can call get_metrics or run_qbr_report for any brand_id/quarter found in the files.
     prefix is the folder path, e.g. 'reports/2024Q4'.
+    Raises on S3 access failure — no silent fallback.
     """
     from store.s3_client import download_file, list_folder
-    from parsers import parse_document
-    from store.structured import save_extracted
-    from store.vector_store import add_document as vector_add
-    from app.settings import UPLOAD_DIR
+    from parsers.ingestion_pipeline import run_ingestion
 
-    keys = list_folder(bucket, prefix.strip().strip("/"))
-    if not keys:
-        return {"bucket": bucket, "prefix": prefix, "loaded": [], "error": "No CSV/Excel files found or S3 access failed. Check bucket, prefix, and AWS credentials."}
+    clean_prefix = prefix.strip().strip("/")
+    keys = list_folder(bucket, clean_prefix)  # raises on failure
 
-    loaded = []
+    loaded: list[Dict[str, Any]] = []
+    errors: list[Dict[str, Any]] = []
+
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
         for key, _ in keys:
             name = Path(key).name
             local = tmp / name
-            if not download_file(bucket, key, local):
-                continue
+            download_file(bucket, key, local)  # raises on failure
             try:
-                extracted = parse_document(local)
-            except Exception:
-                continue
-            doc_id = str(uuid.uuid4())
-            extracted_dict = extracted.model_dump()
-            extracted_dict["source_path"] = f"s3://{bucket}/{key}"
-            save_extracted(doc_id, extracted_dict, name)
-            text_for_vector = extracted.raw_text or " ".join(extracted.slides) or str(extracted.metrics)
-            if text_for_vector:
-                try:
-                    vector_add(doc_id, text_for_vector, {"filename": name, "quarter": extracted.quarter, "brand_id": extracted.brand_id})
-                except Exception:
-                    pass
-            if extracted.brand_id and extracted.quarter:
-                by_bq = UPLOAD_DIR / extracted.brand_id / extracted.quarter
-                by_bq.mkdir(parents=True, exist_ok=True)
-                dest = by_bq / name
-                if not dest.exists():
-                    shutil.copy2(local, dest)
-            loaded.append({"key": key, "doc_id": doc_id, "brand_id": extracted.brand_id, "quarter": extracted.quarter, "filename": name})
+                result = run_ingestion(
+                    local,
+                    original_filename=name,
+                    s3_source=f"s3://{bucket}/{key}",
+                )
+                loaded.append({
+                    "key": key,
+                    "doc_id": result["doc_id"],
+                    "brand_id": result["brand_id"],
+                    "quarter": result["quarter"],
+                    "filename": name,
+                })
+            except Exception as exc:
+                errors.append({"key": key, "error": str(exc)})
 
-    return {"bucket": bucket, "prefix": prefix, "loaded": loaded, "count": len(loaded)}
+    response: Dict[str, Any] = {"bucket": bucket, "prefix": prefix, "loaded": loaded, "count": len(loaded)}
+    if errors:
+        response["errors"] = errors
+    return response
 
 
 def get_template_info() -> Dict[str, Any]:

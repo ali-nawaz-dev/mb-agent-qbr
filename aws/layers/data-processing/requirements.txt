@@ -1,0 +1,33 @@
+# MBDataProcessingLayer — data processing & document parsing libraries
+#
+# Estimated installed size: ~150 MB (well under the 250 MB layer limit).
+# boto3 / botocore are excluded — the Lambda runtime provides them.
+# chromadb and streamlit are intentionally excluded:
+#   - chromadb: ~300-500 MB installed; used only for local dev vector search.
+#     In Lambda, store/vector_store.py detects LAMBDA_TASK_ROOT and skips it.
+#   - streamlit: local dashboard only; never needed in Lambda.
+#
+# Size breakdown (approximate installed):
+#   numpy         ~30 MB
+#   pandas        ~20 MB
+#   openpyxl      ~5 MB
+#   pdfplumber    ~8 MB  (includes pdfminer.six)
+#   python-pptx   ~5 MB
+#   lxml          ~8 MB  (python-pptx dependency)
+#   PyYAML        ~1 MB
+#   pydantic      ~5 MB
+#   pydantic-core ~3 MB
+#   python-dotenv ~0.5 MB
+#   requests      ~0.5 MB
+#   certifi       ~0.3 MB
+#   Total         ~86 MB ✓
+
+numpy>=1.26.0
+pandas>=2.2.0
+openpyxl>=3.1.0
+pdfplumber>=0.11.0
+python-pptx>=0.6.23
+PyYAML>=6.0.1
+pydantic>=2.5.0
+python-dotenv>=1.0.0
+requests>=2.31.0
