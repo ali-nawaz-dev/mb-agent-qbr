@@ -1,0 +1,4 @@
+brand_id,quarter,metric_id,metric_name,insight_type,summary_text,data_quality_issues,slide_id,slide_title,section_name,visual_id,llm_prompt_id,llm_model_version
+BRAND123,2024Q4,total_revenue,Total Revenue,milestone,"Total revenue reached a new high of $150,000, marking a significant 15.4% increase QoQ, which indicates robust market demand and effective sales strategies.",[],,,,,step3_reasoning,gpt-4o-mini
+BRAND123,2024Q4,total_spend,Total Spend,milestone,"Total spend also hit a new high of $50,000, with an 11.1% increase QoQ, demonstrating the brand's commitment to investing in growth and capturing market opportunities.",[],,,,,step3_reasoning,gpt-4o-mini
+BRAND123,2024Q4,revenue_growth,Revenue Growth Rate,trend,"The notable increase of 30% in revenue growth signals a strong upward trajectory, suggesting that recent initiatives are resonating well with customers.",[],,,,,step3_reasoning,gpt-4o-mini

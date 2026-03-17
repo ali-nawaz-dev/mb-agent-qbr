@@ -1,0 +1,19 @@
+{
+  "source_path": "/Users/sheikh-ali/AI/agentic ai/QBR Creator/uploads/6b991e41-edf3-40b8-99a2-a9e6a005a0a0/BRAND123_2024Q4.csv",
+  "source_type": "csv",
+  "quarter": null,
+  "brand_id": null,
+  "brand_name": null,
+  "metrics": {},
+  "slides": [],
+  "raw_text": "",
+  "tables": [
+    {
+      "columns": [
+        "/mnt/data/BRAND123_2024Q4.csv"
+      ],
+      "rows": []
+    }
+  ],
+  "metadata": {}
+}

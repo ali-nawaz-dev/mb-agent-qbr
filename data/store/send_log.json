@@ -1,0 +1,14 @@
+[
+  {
+    "brand_id": "BRAND123",
+    "quarter": "2024Q4",
+    "sent_at": "2026-03-07T22:06:24.736091+00:00",
+    "recipient": null
+  },
+  {
+    "brand_id": "BRAND123",
+    "quarter": "2024Q4",
+    "sent_at": "2026-03-13T15:13:12.405822+00:00",
+    "recipient": null
+  }
+]

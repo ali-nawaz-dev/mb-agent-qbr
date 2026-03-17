@@ -1,0 +1,59 @@
+{
+  "source_path": "/Users/sheikh-ali/AI/agentic ai/QBR Creator/uploads/b466ee6c-339e-49b4-b103-fa48ae4087c1/BRAND123_2024Q4.csv",
+  "source_type": "csv",
+  "quarter": "2024Q4",
+  "brand_id": null,
+  "brand_name": null,
+  "metrics": {
+    "revenue": 366000.0,
+    "ad_spend": 92000.0,
+    "impressions": 6800000.0,
+    "clicks": 156000.0,
+    "conversions": 9400.0
+  },
+  "slides": [],
+  "raw_text": "brand_id,quarter,revenue,ad_spend,impressions,clicks,conversions\nBRAND123,2024Q4,125000,32000,2400000,54000,3200\nBRAND123,2024Q4,98000,21000,1800000,41000,2500\nBRAND123,2024Q4,143000,39000,2600000,61000,3700\n",
+  "tables": [
+    {
+      "columns": [
+        "brand_id",
+        "quarter",
+        "revenue",
+        "ad_spend",
+        "impressions",
+        "clicks",
+        "conversions"
+      ],
+      "rows": [
+        {
+          "brand_id": "BRAND123",
+          "quarter": "2024Q4",
+          "revenue": 125000,
+          "ad_spend": 32000,
+          "impressions": 2400000,
+          "clicks": 54000,
+          "conversions": 3200
+        },
+        {
+          "brand_id": "BRAND123",
+          "quarter": "2024Q4",
+          "revenue": 98000,
+          "ad_spend": 21000,
+          "impressions": 1800000,
+          "clicks": 41000,
+          "conversions": 2500
+        },
+        {
+          "brand_id": "BRAND123",
+          "quarter": "2024Q4",
+          "revenue": 143000,
+          "ad_spend": 39000,
+          "impressions": 2600000,
+          "clicks": 61000,
+          "conversions": 3700
+        }
+      ]
+    }
+  ],
+  "metadata": {}
+}

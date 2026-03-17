@@ -1,0 +1,111 @@
+{
+  "source_path": "/Users/sheikh-ali/AI/agentic ai/QBR Creator/uploads/b3749491-c841-4ee6-b4dd-38afbcdc22fa/BRAND123_2024Q4.csv",
+  "source_type": "csv",
+  "quarter": "2024Q4",
+  "brand_id": "BRAND123",
+  "brand_name": "Brand 123",
+  "metrics": {
+    "revenue": 150000.0,
+    "spend": 50000.0
+  },
+  "slides": [],
+  "raw_text": "brand_id,brand_name,segment,period,period_start,period_end,metric_id,metric_name,value,channel,region\nBRAND123,Brand 123,default,2024-10,2024-10-01,2024-10-31,revenue,Total Revenue,100000,Search,US\nBRAND123,Brand 123,default,2024-11,2024-11-01,2024-11-30,revenue,Total Revenue,130000,Search,US\nBRAND123,Brand 123,default,2024-12,2024-12-01,2024-12-31,revenue,Total Revenue,150000,Search,US\nBRAND123,Brand 123,default,2024-10,2024-10-01,2024-10-31,spend,Total Spend,40000,Search,US\nBRAND123,Brand 123,default,2024-11,2024-11-01,2024-11-30,spend,Total Spend,45000,Search,US\nBRAND123,Brand 123,default,2024-12,2024-12-01,2024-12-31,spend,Total Spend,50000,Search,US\n",
+  "tables": [
+    {
+      "columns": [
+        "brand_id",
+        "brand_name",
+        "segment",
+        "period",
+        "period_start",
+        "period_end",
+        "metric_id",
+        "metric_name",
+        "value",
+        "channel",
+        "region"
+      ],
+      "rows": [
+        {
+          "brand_id": "BRAND123",
+          "brand_name": "Brand 123",
+          "segment": "default",
+          "period": "2024-10",
+          "period_start": "2024-10-01",
+          "period_end": "2024-10-31",
+          "metric_id": "revenue",
+          "metric_name": "Total Revenue",
+          "value": 100000,
+          "channel": "Search",
+          "region": "US"
+        },
+        {
+          "brand_id": "BRAND123",
+          "brand_name": "Brand 123",
+          "segment": "default",
+          "period": "2024-11",
+          "period_start": "2024-11-01",
+          "period_end": "2024-11-30",
+          "metric_id": "revenue",
+          "metric_name": "Total Revenue",
+          "value": 130000,
+          "channel": "Search",
+          "region": "US"
+        },
+        {
+          "brand_id": "BRAND123",
+          "brand_name": "Brand 123",
+          "segment": "default",
+          "period": "2024-12",
+          "period_start": "2024-12-01",
+          "period_end": "2024-12-31",
+          "metric_id": "revenue",
+          "metric_name": "Total Revenue",
+          "value": 150000,
+          "channel": "Search",
+          "region": "US"
+        },
+        {
+          "brand_id": "BRAND123",
+          "brand_name": "Brand 123",
+          "segment": "default",
+          "period": "2024-10",
+          "period_start": "2024-10-01",
+          "period_end": "2024-10-31",
+          "metric_id": "spend",
+          "metric_name": "Total Spend",
+          "value": 40000,
+          "channel": "Search",
+          "region": "US"
+        },
+        {
+          "brand_id": "BRAND123",
+          "brand_name": "Brand 123",
+          "segment": "default",
+          "period": "2024-11",
+          "period_start": "2024-11-01",
+          "period_end": "2024-11-30",
+          "metric_id": "spend",
+          "metric_name": "Total Spend",
+          "value": 45000,
+          "channel": "Search",
+          "region": "US"
+        },
+        {
+          "brand_id": "BRAND123",
+          "brand_name": "Brand 123",
+          "segment": "default",
+          "period": "2024-12",
+          "period_start": "2024-12-01",
+          "period_end": "2024-12-31",
+          "metric_id": "spend",
+          "metric_name": "Total Spend",
+          "value": 50000,
+          "channel": "Search",
+          "region": "US"
+        }
+      ]
+    }
+  ],
+  "metadata": {}
+}

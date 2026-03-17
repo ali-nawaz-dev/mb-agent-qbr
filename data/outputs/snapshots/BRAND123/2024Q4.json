@@ -1,0 +1,74 @@
+{
+  "brand_id": "BRAND123",
+  "quarter": "2024Q4",
+  "recorded_at": "2026-03-14T11:34:20.583236+00:00",
+  "records": [
+    {
+      "brand_id": "BRAND123",
+      "quarter": "2024Q4",
+      "metric_id": "revenue",
+      "period_label": "2024-10",
+      "value": 100000.0,
+      "dimensions": {
+        "channel": "Search",
+        "region": "US"
+      }
+    },
+    {
+      "brand_id": "BRAND123",
+      "quarter": "2024Q4",
+      "metric_id": "revenue",
+      "period_label": "2024-11",
+      "value": 130000.0,
+      "dimensions": {
+        "channel": "Search",
+        "region": "US"
+      }
+    },
+    {
+      "brand_id": "BRAND123",
+      "quarter": "2024Q4",
+      "metric_id": "revenue",
+      "period_label": "2024-12",
+      "value": 150000.0,
+      "dimensions": {
+        "channel": "Search",
+        "region": "US"
+      }
+    },
+    {
+      "brand_id": "BRAND123",
+      "quarter": "2024Q4",
+      "metric_id": "spend",
+      "period_label": "2024-10",
+      "value": 40000.0,
+      "dimensions": {
+        "channel": "Search",
+        "region": "US"
+      }
+    },
+    {
+      "brand_id": "BRAND123",
+      "quarter": "2024Q4",
+      "metric_id": "spend",
+      "period_label": "2024-11",
+      "value": 45000.0,
+      "dimensions": {
+        "channel": "Search",
+        "region": "US"
+      }
+    },
+    {
+      "brand_id": "BRAND123",
+      "quarter": "2024Q4",
+      "metric_id": "spend",
+      "period_label": "2024-12",
+      "value": 50000.0,
+      "dimensions": {
+        "channel": "Search",
+        "region": "US"
+      }
+    }
+  ],
+  "source_run_id": null
+}

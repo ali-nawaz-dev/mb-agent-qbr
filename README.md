@@ -6,33 +6,40 @@
 
 ## Quick start
 
-1. **Clone and install** (Python 3.10+):
+1. **Clone the repo, then run bootstrap:**
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+./bootstrap.sh
 ```
 
-2. **Add the PowerPoint master** (required for deck generation):
+Bootstrap verifies Python 3.13+, creates a `.venv`, installs all dependencies, copies `.env.example` → `.env`, and creates all runtime directories under `data/`.
+
+2. **Add your API keys** to `.env`:
+
+```bash
+OPENAI_API_KEY=sk-...          # recommended
+# ANTHROPIC_API_KEY=...        # optional, for Claude
+```
+
+3. **Add the PowerPoint master** (required for deck generation):
 
 ```text
 assets/qbr_master_template.potx
 ```
 
-3. **Start the API** (from project root):
+4. **Start the API:**
 
 ```bash
-PYTHONPATH=. .venv/bin/uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-4. **Open the chat UI:** [http://localhost:8000](http://localhost:8000)
+5. **Open the chat UI:** [http://localhost:8000](http://localhost:8000)
 
-   - **Upload** a CSV or Excel file (e.g. `sample_data/BRAND123_2024Q4.csv`).
-   - Ask: *"Generate a QBR report for BRAND123 for 2024Q4"* (or *"generate a report from this file"*).
+   - **Upload** a CSV or Excel file (e.g. `data/samples/BRAND123_2024Q4.csv`).
+   - Ask: *"Generate a QBR report for BRAND123 for 2024Q4"*.
    - Download the generated deck from the link in the reply.
 
-**API keys (optional for chat):** Set `OPENAI_API_KEY` in `.env` for the agent to answer and run reports. With no key, upload and document list still work; the agent needs a key to reply. See [Configuration](#configuration) below.
+**API keys (optional for chat):** With no key, upload and document list still work; the agent needs a key to reply. See [Configuration](#configuration) below.
 
 ---
 
@@ -57,7 +64,7 @@ The primary way to use QBR Creator is the **web UI** and **REST API**.
 - **Use S3** – list and load CSV/Excel from an S3 bucket/folder, then search or generate reports (e.g. *"Load S3 bucket my-bucket prefix reports/2024Q4"* then *"Generate QBR for BRAND123 2024Q4"*).  
   AWS: set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` in `.env` or use IAM.
 
-The agent uses **LangGraph** and tools: `search_docs`, `get_metrics`, `chart_summary`, `run_qbr_report`, `list_s3`, `load_s3`. Parsed data is stored in `data_store/` and indexed in **ChromaDB** for semantic search.
+The agent uses **LangGraph** and tools: `search_docs`, `get_metrics`, `chart_summary`, `run_qbr_report`, `list_s3`, `load_s3`. Parsed data is stored in `data/store/` and indexed in **ChromaDB** for semantic search.
 
 ---
 
@@ -67,19 +74,33 @@ The agent uses **LangGraph** and tools: `search_docs`, `get_metrics`, `chart_sum
 - **Agent** (`app/`, `agent/`, `parsers/`, `store/`): FastAPI app, document parsers, structured + vector store, LangGraph agent. The **generate QBR report** tool invokes the pipeline.
 - **Config** (`config/`): `field_mapping.yaml`, `ai_config.yaml`, `qbr_outline.yaml`, etc.
 
-### Project layout (high level)
+### Project layout
 
 | Path | Purpose |
 |------|---------|
-| `app/` | FastAPI app, static chat UI, upload/ask/download. |
-| `agent/` | LangGraph agent, tool definitions (search, metrics, report, S3). |
+| `app/` | FastAPI app, static chat UI, upload/ask/download routes. |
+| `agent/` | MCP tool wrappers (generate_qbr_report, ingest_document). |
 | `parsers/` | CSV, Excel, PPT, PDF, TXT → normalized extracted docs. |
 | `store/` | Structured JSON index, ChromaDB vector store, S3 client. |
 | `qbr_agent/` | Seven-step pipeline (ingest, reasoning_adapter, deck_assembler, etc.). |
+| `workers/` | Ingestion and report background workers (also used by Lambda). |
 | `config/` | field_mapping, ai_config, qbr_outline, baseline_kpis. |
 | `assets/` | `qbr_master_template.potx` (required for decks). |
-| `outputs/` | Generated `pptx/`, insights_logs/, snapshots/. |
 | `dashboard/` | Streamlit overview (template, metrics, trends, execution). |
+| `aws/` | SAM template, Lambda functions, and layers for cloud deployment. |
+| `data/` | All runtime data and samples (see below). |
+| `docs/` | Architecture, tech specs, workflow and API documentation. |
+| `tests/` | Test suite. |
+
+### `data/` directory
+
+```
+data/
+├── uploads/        Uploaded raw files (gitignored)
+├── store/          Structured JSON index + ChromaDB vector store (gitignored)
+├── outputs/        Generated pptx, insights logs, snapshots (gitignored)
+└── samples/        Sample input files committed to repo
+```
 
 ---
 
@@ -91,7 +112,7 @@ The agent uses **LangGraph** and tools: `search_docs`, `get_metrics`, `chart_sum
 - **Pipeline (Step 3):** Uses `config/ai_config.yaml` (environment: dev/stage/production). In **dev** with **no** API key set, the pipeline uses a **template fallback** (no LLM, no cost). For real insights, set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`, or use Bedrock (IAM).
 - **Optional:** `QBR_AGENT_MODEL=anthropic` to force Claude for chat; default is OpenAI gpt-4o-mini.  
   **Cost:** See [Reducing AI cost](#reducing-ai-cost) below.
-- **GPT Store / connectors:** When hosting the API for Custom GPT Actions or Zapier/n8n, set `QBR_PUBLIC_URL` (e.g. `https://your-app.fly.dev`) and optionally `QBR_API_KEY` for auth. See **`docs/gpt-store-and-connectors.md`**.
+- **GPT Store / connectors:** When hosting the API for Custom GPT Actions or Zapier/n8n, set `QBR_PUBLIC_URL` (e.g. `https://your-app.fly.dev`) and optionally `QBR_API_KEY` for auth. See `docs/gpt-store-and-claude-mcp-setup.md`.
 
 ### Reducing AI cost
 
@@ -107,7 +128,7 @@ The agent uses **LangGraph** and tools: `search_docs`, `get_metrics`, `chart_sum
 
 ## Data inputs
 
-For each report you need quarterly data (e.g. CSV/Excel) with brand identifier, period (e.g. month/quarter), and metric values. The pipeline normalizes this via `config/field_mapping.yaml`. Sample: `sample_data/BRAND123_2024Q4.csv`. You can upload via the UI, use S3 (agent tools), or point the CLI at a file.
+For each report you need quarterly data (e.g. CSV/Excel) with brand identifier, period (e.g. month/quarter), and metric values. The pipeline normalizes this via `config/field_mapping.yaml`. Sample: `data/samples/BRAND123_2024Q4.csv`. You can upload via the UI, use S3 (agent tools), or point the CLI at a file.
 
 ---
 
@@ -116,16 +137,22 @@ For each report you need quarterly data (e.g. CSV/Excel) with brand identifier, 
 ### CLI (pipeline only)
 
 ```bash
-.venv/bin/python -m qbr_agent.main \
+python -m qbr_agent.main \
   --brand-id BRAND123 \
   --quarter 2024Q4 \
-  --input sample_data/BRAND123_2024Q4.csv \
-  --output-dir outputs \
-  --snapshot-dir outputs/snapshots \
+  --input data/samples/BRAND123_2024Q4.csv \
+  --output-dir data/outputs \
+  --snapshot-dir data/outputs/snapshots \
   --history-horizon 4
 ```
 
-Runs the seven-step pipeline and writes `outputs/pptx/`, insights logs, and snapshots. API keys: same as above (or no key in dev for template fallback).
+Runs the seven-step pipeline and writes `data/outputs/pptx/`, insights logs, and snapshots.
+
+### Ingest a file directly
+
+```bash
+python -m workers.ingestion_worker --file data/samples/BRAND123_2024Q4.csv
+```
 
 ### Dashboard (Streamlit)
 
@@ -137,16 +164,40 @@ Overview of template, ingestion, metrics, trend views, and execution. See `docs/
 
 ---
 
-## Next steps and docs
+## AWS deployment
 
-- **System architecture:** `docs/system-architecture.md` – full system diagram, data flow, deployment view
-- **Database schema:** `docs/database-schema.md` – documents index, extracted docs, ChromaDB, outputs
-- **Backend folder structure:** `docs/backend-folder-structure.md` – directory layout and roles
-- **Agent tool definitions:** `docs/agent-tool-definitions.md` – LangGraph / CrewAI ready tool specs
-- **GPT Store and connectors:** `docs/gpt-store-and-connectors.md` – Use the agent from Custom GPT Actions or HTTP connectors (Zapier, n8n, etc.)
-- **Workflow and pipeline:** `docs/workflow-seven-steps.md`
-- **Architecture and diagrams:** `docs/architecture-diagrams.md`
-- **AI agent restructure:** `docs/qbr-ai-agent-restructure-review.md`
-- **Production (e.g. Lambda, S3):** `docs/architecture-aws-lambda.md`
+The project deploys to AWS Lambda via SAM. All cloud infrastructure lives in `aws/`.
 
-Use `--snapshot-dir` and `--history-horizon` in the CLI (or equivalent in your runner) for QoQ and trend context. Connect ingestion to your warehouse by customizing `config/field_mapping.yaml` and `qbr_agent/ingest.py`.
+```bash
+./deploy.sh
+```
+
+Deploy script checks for AWS CLI / SAM CLI, creates the `mb-business-review` S3 artifact bucket if needed, collects API keys, runs `sam build`, and deploys the `mb-business-review` CloudFormation stack.
+
+| Lambda function | Trigger | Purpose |
+|---|---|---|
+| `MBApiFunction` | HTTP API | FastAPI app via Mangum |
+| `MBBrandSummaryIngestFunction` | SQS | Runs ingestion pipeline |
+| `MBQBRReportFunction` | SQS | Runs report pipeline |
+| `MBBatchSchedulerFunction` | EventBridge (quarterly) | Enqueues batch report jobs |
+
+See `aws/template.yaml` for the full infrastructure definition and `docs/architecture-aws-lambda.md` for the architecture overview.
+
+---
+
+## Docs and references
+
+| Doc | What's in it |
+|---|---|
+| `STATUS.md` | What's done, in progress, and not yet started |
+| `CLAUDE.md` | AI agent context — read this before making changes |
+| `docs/system-architecture.md` | Full system diagram and data flow |
+| `docs/backend-folder-structure.md` | Directory layout, roles, and Lambda size analysis |
+| `docs/workflow-seven-steps.md` | The seven-step pipeline explained |
+| `docs/architecture-aws-lambda.md` | AWS Lambda architecture and deployment |
+| `docs/architecture-diagrams.md` | Diagrams: API, ingestion, pipeline, cloud |
+| `docs/tech-specifications.md` | Full tech spec: stack, data model, APIs |
+| `docs/agent-tool-definitions.md` | LangGraph tool specs (search, metrics, report, S3) |
+| `docs/database-schema.md` | Documents index, extracted docs, ChromaDB, outputs |
+| `docs/gpt-store-and-claude-mcp-setup.md` | Custom GPT Actions and Claude MCP setup |
+| `docs/dashboard-requirements.md` | Streamlit dashboard feature spec |
